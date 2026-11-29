@@ -140,8 +140,6 @@ function LiveVideo({ videos }: { videos: EventYoutube[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-lg font-medium text-[#3D3D3A]">{t('eventView.liveVideo')}</h2>
-
       <VideoContent key={current.id} content={current.url} />
 
       {languages.length > 1 && (
@@ -237,7 +235,10 @@ const EventView = () => {
         // Mobile: a single column, prayer requests after the details.
         <div className="px-4 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <section className="flex flex-col gap-6">
-          {imageSrc && (
+          {/* The live video takes the top spot; the event image is the fallback. */}
+          {data.youtube?.length ? (
+            <LiveVideo videos={data.youtube} />
+          ) : imageSrc && (
             <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
               <img
                 src={imageSrc}
@@ -269,16 +270,11 @@ const EventView = () => {
               <EventDescription text={meta.description} fontClass={fontClass} />
             )}
 
-            <div className="flex flex-wrap gap-2">
-              {data.event_format && (
-                <Badge variant="secondary">
-                  {t(`eventView.format.${data.event_format}`)}
-                </Badge>
-              )}
-              {data.is_recurring && (
+            {data.is_recurring && (
+              <div className="flex flex-wrap gap-2">
                 <Badge variant="outline">{t('eventView.recurring')}</Badge>
-              )}
-            </div>
+              </div>
+            )}
 
             <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
               <li className="flex items-center gap-2">
@@ -318,8 +314,6 @@ const EventView = () => {
               )}
             </ul>
           </div>
-
-          {!!data.youtube?.length && <LiveVideo videos={data.youtube} />}
 
           {links.length > 0 && (
             <div className="flex flex-col gap-2">
