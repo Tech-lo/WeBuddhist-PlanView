@@ -84,5 +84,33 @@
     "playerControls": "ऑडियो प्लेयर कंट्रोल",
     "playbackPosition": "प्लेबैक प्रोग्रेस",
     "restart": "फिर से शुरू करें"
+  },
+  "eventView": {
+    "loading": "कार्यक्रम लोड हो रहा है…",
+    "recurring": "आवर्ती",
+    "participants_one": "{{count}} प्रतिभागी",
+    "participants_other": "{{count}} प्रतिभागी",
+    "links": "लिंक",
+    "format": {
+      "online": "ऑनलाइन",
+      "offline": "प्रत्यक्ष",
+      "hybrid": "ऑनलाइन और प्रत्यक्ष"
+    },
+    "readMore": "और पढ़ें",
+    "showLess": "कम दिखाएँ",
+    "liveVideo": "लाइव वीडियो",
+    "videoLanguage": "भाषा:",
+    "videoFallback": "वीडियो {{index}}"
+  },
+  "prayerRequests": {
+    "title": "प्रार्थना अनुरोध",
+    "loading": "प्रार्थना अनुरोध लोड हो रहे हैं…",
+    "error": "प्रार्थना अनुरोध लोड नहीं हो सके।",
+    "empty": "अभी कोई प्रार्थना अनुरोध नहीं।",
+    "loadMore": "और लोड करें",
+    "anonymous": "अनाम",
+    "praying_one": "{{count}} प्रार्थना कर रहे हैं",
+    "praying_other": "{{count}} प्रार्थना कर रहे हैं",
+    "accomplished": "पूर्ण"
   }
 }

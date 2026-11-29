@@ -8,6 +8,7 @@ import SeriesView from "./pages/series-view/SeriesView";
 import SeriesListing from "./pages/series-listing/SeriesListing";
 import PlanDayView from "./pages/plan-day-view/PlanDayView";
 import { PlanViewer } from "./pages/plan-view/PlanViewer";
+import EventView from "./pages/event-view/EventView";
 
 function App() {
   return (
@@ -18,6 +19,7 @@ function App() {
         <Route path="/" element={<Homepage />} />
         <Route path="/:planId" element={<PlanIdRedirect />} />
         <Route path="/plan/:planId" element={<PlanViewer />} />
+        <Route path="/event/:eventId" element={<EventView />} />
         <Route path="/series" element={<SeriesListing />} />
         <Route path="/series/plans" element={<PlanListing />} />
         <Route path="/series/:seriesId" element={<SeriesView />} />

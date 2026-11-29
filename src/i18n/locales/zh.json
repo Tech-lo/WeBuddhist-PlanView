@@ -84,5 +84,33 @@
     "playerControls": "播放器控制",
     "playbackPosition": "播放进度",
     "restart": "重新播放"
+  },
+  "eventView": {
+    "loading": "正在加载活动…",
+    "recurring": "定期活动",
+    "participants_one": "{{count}} 位参与者",
+    "participants_other": "{{count}} 位参与者",
+    "links": "链接",
+    "format": {
+      "online": "线上",
+      "offline": "线下",
+      "hybrid": "线上与线下"
+    },
+    "readMore": "阅读更多",
+    "showLess": "收起",
+    "liveVideo": "直播视频",
+    "videoLanguage": "语言：",
+    "videoFallback": "视频 {{index}}"
+  },
+  "prayerRequests": {
+    "title": "祈愿",
+    "loading": "正在加载祈愿…",
+    "error": "无法加载祈愿。",
+    "empty": "暂无祈愿。",
+    "loadMore": "加载更多",
+    "anonymous": "匿名",
+    "praying_one": "{{count}} 人在祈祷",
+    "praying_other": "{{count}} 人在祈祷",
+    "accomplished": "已圆满"
   }
 }

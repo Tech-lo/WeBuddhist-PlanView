@@ -1,0 +1,354 @@
+import { useEffect, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { format, parseISO } from 'date-fns'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { Calendar, Clock, ExternalLink, MapPin, Users } from 'lucide-react'
+import api from '@/lib/api'
+import Header from '@/components/ui/molecules/header'
+import { Badge } from '@/components/ui/atom/badge'
+import { Button } from '@/components/ui/atom/button'
+import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
+import { ErrorState } from '@/pages/plan-view/micro-components/Error'
+import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Content'
+import { LANG_QUERY_PARAM, parseAppLocale } from '@/i18n/locale-utils'
+import { useDateLocale } from '@/i18n/use-date-locale'
+import { getImageUrl } from '@/types/image'
+import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event'
+import PrayerRequests from './PrayerRequests'
+
+// Fetched without `language`: passing it makes the backend drop videos in
+// other languages, which the live-video language picker needs. Metadata and
+// links are localized client-side instead.
+const fetchEventById = async (eventId: string): Promise<EventDetail> => {
+  const { data } = await api.get<EventDetail>(`/api/v1/events/${eventId}`)
+  return data
+}
+
+// The backend returns language codes uppercase (e.g. "EN").
+const sameLang = (a: string | undefined, b: string) =>
+  (a ?? '').toLowerCase() === b.toLowerCase()
+
+function pickMetadata(
+  metadata: EventDetail['metadata'],
+  language: string,
+): EventMetadataItem | undefined {
+  if (!metadata) return undefined
+  if (!Array.isArray(metadata)) return metadata
+  return (
+    metadata.find((m) => sameLang(m.language, language)) ??
+    metadata.find((m) => sameLang(m.language, 'en')) ??
+    metadata[0]
+  )
+}
+
+function byLanguage<T extends { language: string; display_order: number }>(
+  items: T[] | undefined,
+  language: string,
+): T[] {
+  if (!items?.length) return []
+  const matching = items.filter((i) => sameLang(i.language, language))
+  return [...(matching.length ? matching : items)].sort(
+    (a, b) => a.display_order - b.display_order,
+  )
+}
+
+const markdownClassName =
+  'text-[#3D3D3A] leading-relaxed [&_p:not(:last-child)]:mb-4 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#ECECEC] [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:mb-4 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-[#fbfbfb] [&_pre]:p-3 [&_code]:rounded-sm [&_code]:bg-[#fbfbfb] [&_code]:px-1 [&_hr]:my-4 [&_img]:rounded-lg'
+
+function EventDescription({ text, fontClass }: { text: string; fontClass: string }) {
+  const { t } = useTranslation()
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+
+  // Only offer "Read more" when the two-line clamp actually hides text.
+  // Measured while collapsed (clamped); re-measured on resize since wrapping changes.
+  useEffect(() => {
+    if (expanded) return
+    const el = contentRef.current
+    if (!el) return
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text, expanded])
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div
+        ref={contentRef}
+        className={`${markdownClassName} ${fontClass} ${
+          expanded
+            ? ''
+            : // Clamp to two lines; flatten block spacing and hide media so the
+              // preview reads as two lines of text.
+              'line-clamp-2 [&_*]:my-0! [&_img]:hidden [&_pre]:hidden [&_hr]:hidden'
+        }`}
+      >
+          <Markdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              a: ({ href, children }) => (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {children}
+                </a>
+              ),
+            }}
+          >
+            {text}
+          </Markdown>
+      </div>
+      {overflows && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="w-fit text-sm font-medium text-[#3D3D3A] underline underline-offset-4 hover:text-black"
+        >
+          {expanded ? t('eventView.showLess') : t('eventView.readMore')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function LiveVideo({ videos }: { videos: EventYoutube[] }) {
+  const { t } = useTranslation()
+
+  // Distinct languages in display order, lowercased (backend sends "EN").
+  const languages = [...new Set(
+    [...videos]
+      .sort((a, b) => a.display_order - b.display_order)
+      .map((v) => v.language.toLowerCase()),
+  )]
+  const defaultLanguage = languages.includes('en') ? 'en' : languages[0]
+  const [selectedLanguage, setSelectedLanguage] = useState(defaultLanguage)
+  const [selectedVideoId, setSelectedVideoId] = useState<string>()
+
+  const language = languages.includes(selectedLanguage) ? selectedLanguage : defaultLanguage
+  const languageVideos = videos
+    .filter((v) => sameLang(v.language, language))
+    .sort((a, b) => a.display_order - b.display_order)
+  const current =
+    languageVideos.find((v) => v.id === selectedVideoId) ?? languageVideos[0]
+
+  if (!current) return null
+
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="text-lg font-medium text-[#3D3D3A]">{t('eventView.liveVideo')}</h2>
+
+      <VideoContent key={current.id} content={current.url} />
+
+      {languages.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">
+            {t('eventView.videoLanguage')}
+          </span>
+          {languages.map((lng) => (
+            <Button
+              key={lng}
+              size="sm"
+              variant={lng === language ? 'default' : 'outline'}
+              aria-pressed={lng === language}
+              onClick={() => {
+                setSelectedLanguage(lng)
+                setSelectedVideoId(undefined)
+              }}
+            >
+              {t(`languages.${lng}`, { defaultValue: lng.toUpperCase() })}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {/* Several videos in the same language: let the viewer switch between them. */}
+      {languageVideos.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {languageVideos.map((video, index) => (
+            <Button
+              key={video.id}
+              size="sm"
+              variant={video.id === current.id ? 'secondary' : 'ghost'}
+              aria-pressed={video.id === current.id}
+              onClick={() => setSelectedVideoId(video.id)}
+            >
+              {video.label || t('eventView.videoFallback', { index: index + 1 })}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const EventView = () => {
+  const { t } = useTranslation()
+  const { eventId } = useParams<{ eventId: string }>()
+  const [params] = useSearchParams()
+  const language = parseAppLocale(params.get(LANG_QUERY_PARAM)) ?? 'en'
+  const dateLocale = useDateLocale()
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => fetchEventById(eventId!),
+    enabled: !!eventId,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+
+  const meta = data ? pickMetadata(data.metadata, language) : undefined
+  const fontClass = contentLanguageFontClass(language)
+  // `image_url` is a raw storage key, so only the presigned `image` set is usable.
+  const imageSrc = getImageUrl(data?.image, 'original')
+  const links = byLanguage(data?.links, language)
+
+  const formatDate = (iso: string) => format(parseISO(iso), 'PPP', { locale: dateLocale })
+  const dateRange = data
+    ? data.is_one_day
+      ? formatDate(data.occurrence_date ?? data.start_date)
+      : `${formatDate(data.start_date)} – ${formatDate(data.end_date)}`
+    : ''
+  const timeRange =
+    data?.start_time &&
+    [data.start_time, data.end_time].filter(Boolean).join(' – ') +
+      (data.timezone ? ` (${data.timezone})` : '')
+
+  return (
+    <main className="max-w-[720px] lg:max-w-[1120px] mx-auto flex flex-col gap-4 pb-10">
+      <Header />
+
+      {isLoading && (
+        <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
+      )}
+
+      {error && (
+        <div className="px-4 py-8">
+          <ErrorState error={error as Error} />
+        </div>
+      )}
+
+      {data && (
+        // Desktop: details left, prayer requests in a sticky sidebar on the right.
+        // Mobile: a single column, prayer requests after the details.
+        <div className="px-4 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <section className="flex flex-col gap-6">
+          {imageSrc && (
+            <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
+              <img
+                src={imageSrc}
+                alt={meta?.name ?? ''}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3">
+            {data.group_name && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                {data.group_avatar_url && (
+                  <img
+                    src={data.group_avatar_url}
+                    alt=""
+                    className="h-6 w-6 rounded-full object-cover"
+                  />
+                )}
+                <span>{data.group_name}</span>
+              </div>
+            )}
+
+            <h1 className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}>
+              {meta?.name}
+            </h1>
+
+            {meta?.description && (
+              <EventDescription text={meta.description} fontClass={fontClass} />
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {data.event_format && (
+                <Badge variant="secondary">
+                  {t(`eventView.format.${data.event_format}`)}
+                </Badge>
+              )}
+              {data.is_recurring && (
+                <Badge variant="outline">{t('eventView.recurring')}</Badge>
+              )}
+            </div>
+
+            <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
+              <li className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span>{dateRange}</span>
+              </li>
+              {timeRange && (
+                <li className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <span>{timeRange}</span>
+                </li>
+              )}
+              {data.location?.name && (
+                <li className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  {data.location.latitude != null && data.location.longitude != null ? (
+                    <a
+                      href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      {data.location.name}
+                    </a>
+                  ) : (
+                    <span>{data.location.name}</span>
+                  )}
+                </li>
+              )}
+              {!!data.participant_count && (
+                <li className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                  <span>
+                    {t('eventView.participants', { count: data.participant_count })}
+                  </span>
+                </li>
+              )}
+            </ul>
+          </div>
+
+          {!!data.youtube?.length && <LiveVideo videos={data.youtube} />}
+
+          {links.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-lg font-medium text-[#3D3D3A]">
+                {t('eventView.links')}
+              </h2>
+              {links.map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0" />
+                  {link.label ?? link.url}
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <aside className="lg:sticky lg:top-6">
+          <PrayerRequests eventId={data.id} />
+        </aside>
+        </div>
+      )}
+    </main>
+  )
+}
+
+export default EventView

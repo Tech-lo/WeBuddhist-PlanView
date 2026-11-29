@@ -84,5 +84,33 @@
     "playerControls": "སྒྲ་གཏོང་ཚོད་འཛིན།",
     "playbackPosition": "གཏོང་ཡུལ།",
     "restart": "བསྐྱར་དུ་གཏོང་བ།"
+  },
+  "eventView": {
+    "loading": "དུས་ཆེན་འཇུག་བཞིན་པ…",
+    "recurring": "སྐྱར་ལོག",
+    "participants_one": "ཞུགས་མི་ {{count}}",
+    "participants_other": "ཞུགས་མི་ {{count}}",
+    "links": "འབྲེལ་མཐུད།",
+    "format": {
+      "online": "དྲ་ཐོག",
+      "offline": "དངོས་སུ།",
+      "hybrid": "དྲ་ཐོག་དང་དངོས་སུ།"
+    },
+    "readMore": "མུ་མཐུད་དུ་ཀློག",
+    "showLess": "ཉུང་དུ་སྟོན།",
+    "liveVideo": "ཐད་གཏོང་བརྙན་ཟློས།",
+    "videoLanguage": "སྐད་ཡིག",
+    "videoFallback": "བརྙན་ཟློས། {{index}}"
+  },
+  "prayerRequests": {
+    "title": "སྨོན་འདུན་ཞུ་བ།",
+    "loading": "སྨོན་འདུན་འཇུག་བཞིན་པ…",
+    "error": "སྨོན་འདུན་འཇུག་མ་ཐུབ།",
+    "empty": "ད་དུང་སྨོན་འདུན་མེད།",
+    "loadMore": "མང་བ་འཇུག",
+    "anonymous": "མིང་མེད།",
+    "praying_one": "སྨོན་ལམ་འདེབས་མཁན་ {{count}}",
+    "praying_other": "སྨོན་ལམ་འདེབས་མཁན་ {{count}}",
+    "accomplished": "གྲུབ་ཟིན།"
   }
 }

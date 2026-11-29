@@ -1,0 +1,72 @@
+import type { ImageSet } from './image'
+
+/** Mirrors `EventDTO` from GET /api/v1/events/{event_id}. */
+
+export interface EventMetadataItem {
+  id: string
+  name: string
+  description?: string | null
+  language: string
+}
+
+export interface LinkedResource {
+  id: string
+  name?: string | null
+  image_url?: string | null
+}
+
+export interface EventLocation {
+  id: string
+  group_id: string
+  name: string
+  latitude?: number | null
+  longitude?: number | null
+}
+
+export interface EventLink {
+  id: string
+  type: string
+  url: string
+  label?: string | null
+  language: string
+  display_order: number
+}
+
+export interface EventYoutube {
+  id: string
+  url: string
+  label?: string | null
+  language: string
+  display_order: number
+}
+
+export type EventFormat = 'online' | 'offline' | 'hybrid'
+
+export interface EventDetail {
+  id: string
+  plan_id?: string | null
+  plan?: LinkedResource | null
+  series_id?: string | null
+  series?: LinkedResource | null
+  group_id: string
+  group_name?: string | null
+  group_avatar_url?: string | null
+  location?: EventLocation | null
+  start_date: string
+  end_date: string
+  timezone?: string | null
+  start_time?: string | null
+  end_time?: string | null
+  is_one_day: boolean
+  featured: boolean
+  is_recurring?: boolean
+  occurrence_date?: string | null
+  event_format?: EventFormat
+  /** Single item when `language` is passed, otherwise all translations. */
+  metadata?: EventMetadataItem | EventMetadataItem[] | null
+  youtube?: EventYoutube[]
+  links?: EventLink[]
+  image?: ImageSet | null
+  image_url?: string | null
+  participant_count?: number
+}

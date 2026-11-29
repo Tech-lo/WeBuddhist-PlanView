@@ -84,5 +84,33 @@
     "playerControls": "Audio player controls",
     "playbackPosition": "Playback position",
     "restart": "Restart"
+  },
+  "eventView": {
+    "loading": "Loading event…",
+    "recurring": "Recurring",
+    "participants_one": "{{count}} participant",
+    "participants_other": "{{count}} participants",
+    "links": "Links",
+    "format": {
+      "online": "Online",
+      "offline": "In person",
+      "hybrid": "Online & in person"
+    },
+    "readMore": "Read more",
+    "showLess": "Show less",
+    "liveVideo": "Live video",
+    "videoLanguage": "Language:",
+    "videoFallback": "Video {{index}}"
+  },
+  "prayerRequests": {
+    "title": "Prayer requests",
+    "loading": "Loading prayer requests…",
+    "error": "Couldn't load prayer requests.",
+    "empty": "No prayer requests yet.",
+    "loadMore": "Load more",
+    "anonymous": "Anonymous",
+    "praying_one": "{{count}} praying",
+    "praying_other": "{{count}} praying",
+    "accomplished": "Accomplished"
   }
 }
