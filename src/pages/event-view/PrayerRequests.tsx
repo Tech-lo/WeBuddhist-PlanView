@@ -1,23 +1,85 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import type { InfiniteData } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
-import { CheckCircle2, HandHeart } from 'lucide-react'
+import { isAxiosError } from 'axios'
+import { CheckCircle2, HandHeart, LogOut } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/atom/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/atom/select'
 import { useDateLocale } from '@/i18n/use-date-locale'
-import type { PrayerRequest, PrayerRequestsResponse } from '@/types/prayer-request'
+import { useAuth } from '@/auth/AuthContext'
+import { loadGuestIdentity } from '@/auth/identity'
+import { auth } from '@/firebase'
+import type {
+  CreatePrayerRequestBody,
+  PrayerIntentionsResponse,
+  PrayerLanguage,
+  PrayerRequest,
+  PrayerRequestsResponse,
+  PrayResponse,
+} from '@/types/prayer-request'
+import IdentityDialog from './IdentityDialog'
 
 const PAGE_SIZE = 20
+const BODY_MAX_LENGTH = 280
+const NO_INTENTION = '__none__'
 
 const fetchPrayerRequests = async (
   eventId: string,
   skip: number,
+  language: PrayerLanguage,
 ): Promise<PrayerRequestsResponse> => {
   const { data } = await api.get<PrayerRequestsResponse>(
     `/api/v1/events/${eventId}/prayer-requests`,
-    { params: { skip, limit: PAGE_SIZE } },
+    { params: { skip, limit: PAGE_SIZE, language } },
   )
   return data
+}
+
+const fetchIntentions = async (eventId: string): Promise<PrayerIntentionsResponse> => {
+  const { data } = await api.get<PrayerIntentionsResponse>('/api/v1/intentions', {
+    params: { event: eventId },
+  })
+  return data
+}
+
+/** A user-facing message for a failed post or prayer. */
+function errorMessage(error: unknown, t: TFunction): string {
+  if (!isAxiosError(error)) return t('prayerRequests.errors.generic')
+  const status = error.response?.status
+  const detail = error.response?.data?.detail
+  const code = typeof detail === 'string' ? detail : detail?.code
+  switch (code) {
+    case 'EVENT_ENDED':
+      return t('prayerRequests.errors.eventEnded')
+    case 'GUEST_NAME_REQUIRED':
+    case 'GUEST_KEY_REQUIRED':
+    case 'INVALID_GUEST_KEY':
+      return t('prayerRequests.errors.identityRequired')
+    case 'TOO_MANY_PRAYER_REQUESTS':
+      return t('prayerRequests.errors.tooManyRequests')
+    case 'PRAYER_BODY_TOO_LONG':
+      return t('prayerRequests.errors.tooLong', { max: BODY_MAX_LENGTH })
+    case 'INVALID_PRAYER_INTENTION':
+      return t('prayerRequests.errors.invalidIntention')
+    case 'INAPPROPRIATE_LANGUAGE':
+      return t('prayerRequests.errors.inappropriate')
+    case 'PRAYER_REQUEST_COMPLETED':
+      return t('prayerRequests.errors.completed')
+  }
+  if (status === 401) return t('prayerRequests.errors.signedOut')
+  if (status === 429) return t('prayerRequests.errors.tooMany')
+  if (status === 404) return t('prayerRequests.errors.notFound')
+  return t('prayerRequests.errors.generic')
 }
 
 function initials(name: string | null | undefined): string {
@@ -30,10 +92,22 @@ function initials(name: string | null | undefined): string {
     .join('')
 }
 
-function PrayerRequestItem({ request }: { request: PrayerRequest }) {
+function PrayerRequestItem({
+  request,
+  onPray,
+  praying,
+}: {
+  request: PrayerRequest
+  onPray: (request: PrayerRequest) => void
+  praying: boolean
+}) {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
+  const [showOriginal, setShowOriginal] = useState(false)
   const name = request.sender_name || t('prayerRequests.anonymous')
+  const myCount = request.my_prayer_count ?? 0
+  const canShowOriginal = !!request.is_translated && !!request.original_body
+  const body = showOriginal && canShowOriginal ? request.original_body! : request.body
 
   return (
     <li className="flex flex-col gap-2 border-b border-[#ECECEC] py-4 last:border-b-0">
@@ -53,7 +127,14 @@ function PrayerRequestItem({ request }: { request: PrayerRequest }) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-[#3D3D3A]">{name}</p>
+          <p className="truncate text-sm font-medium text-[#3D3D3A]">
+            {name}
+            {request.is_guest && (
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                {t('prayerRequests.guestBadge')}
+              </span>
+            )}
+          </p>
           {request.created_at && (
             <p className="text-xs text-muted-foreground">
               {formatDistanceToNow(parseISO(request.created_at), {
@@ -78,32 +159,178 @@ function PrayerRequestItem({ request }: { request: PrayerRequest }) {
       )}
 
       <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[#3D3D3A]">
-        {request.body}
+        {body}
       </p>
+
+      {canShowOriginal && (
+        <button
+          type="button"
+          onClick={() => setShowOriginal((v) => !v)}
+          className="w-fit text-xs text-muted-foreground underline underline-offset-4 hover:text-[#3D3D3A]"
+        >
+          {showOriginal ? t('prayerRequests.showTranslation') : t('prayerRequests.translatedShowOriginal')}
+        </button>
+      )}
 
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <HandHeart className="h-3.5 w-3.5" />
           {t('prayerRequests.praying', { count: request.prayer_count })}
         </span>
-        {request.is_completed && (
+        {request.is_completed ? (
           <span className="flex items-center gap-1 text-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5" />
             {t('prayerRequests.accomplished')}
           </span>
+        ) : (
+          <Button
+            size="sm"
+            variant={myCount > 0 ? 'secondary' : 'outline'}
+            className="ml-auto h-7"
+            disabled={praying}
+            onClick={() => onPray(request)}
+          >
+            <HandHeart className="h-3.5 w-3.5" />
+            {myCount > 0
+              ? t('prayerRequests.prayedTimes', { count: myCount })
+              : t('prayerRequests.pray')}
+          </Button>
         )}
       </div>
     </li>
   )
 }
 
-export function PrayerRequests({ eventId }: { eventId: string }) {
+function Composer({
+  eventId,
+  onRequireIdentity,
+  onPosted,
+}: {
+  eventId: string
+  onRequireIdentity: (then: () => void) => void
+  onPosted: (request: PrayerRequest) => void
+}) {
   const { t } = useTranslation()
+  const { hasIdentity, guest } = useAuth()
+  const [body, setBody] = useState('')
+  const [intention, setIntention] = useState(NO_INTENTION)
+
+  const { data: intentions } = useQuery({
+    queryKey: ['prayerIntentions', eventId],
+    queryFn: () => fetchIntentions(eventId),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+
+  const mutation = useMutation({
+    mutationFn: async (payload: CreatePrayerRequestBody) => {
+      const { data } = await api.post<PrayerRequest>(
+        `/api/v1/events/${eventId}/prayer-requests`,
+        payload,
+      )
+      return data
+    },
+    onSuccess: (created) => {
+      setBody('')
+      setIntention(NO_INTENTION)
+      onPosted(created)
+    },
+  })
+
+  const trimmed = body.trim()
+  const submit = () => {
+    if (!trimmed || trimmed.length > BODY_MAX_LENGTH) return
+    // Read the guest name when the post goes out: a guest identity chosen in
+    // the dialog just now is not in this render's `guest` yet.
+    const send = (guestName?: string) =>
+      mutation.mutate({
+        body: trimmed,
+        ...(intention !== NO_INTENTION ? { intention } : {}),
+        ...(guestName ? { display_name: guestName } : {}),
+      })
+    if (!hasIdentity) {
+      // Signed in through the dialog: no guest identity is stored, so no name.
+      onRequireIdentity(() => send(auth.currentUser ? undefined : loadGuestIdentity()?.name))
+      return
+    }
+    send(guest?.name)
+  }
+
+  const intentionOptions = intentions?.intentions ?? []
+
+  return (
+    <form
+      className="flex flex-col gap-2 border-b border-[#ECECEC] px-4 py-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+    >
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        maxLength={BODY_MAX_LENGTH}
+        rows={3}
+        placeholder={t('prayerRequests.composerPlaceholder')}
+        aria-label={t('prayerRequests.composerPlaceholder')}
+        className="w-full resize-none rounded-md border border-[#ECECEC] p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {intentionOptions.length > 0 && (
+          <Select value={intention} onValueChange={setIntention}>
+            <SelectTrigger className="h-8 min-w-[140px] text-xs">
+              <SelectValue placeholder={t('prayerRequests.intention')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_INTENTION}>{t('prayerRequests.noIntention')}</SelectItem>
+              {[...intentionOptions]
+                .sort((a, b) => a.display_order - b.display_order)
+                .map((option) => (
+                  <SelectItem key={option.slug} value={option.slug}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        )}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {body.length}/{BODY_MAX_LENGTH}
+        </span>
+        <Button type="submit" size="sm" disabled={!trimmed || mutation.isPending}>
+          {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
+        </Button>
+      </div>
+      {mutation.isError && (
+        <p className="text-xs text-destructive">{errorMessage(mutation.error, t)}</p>
+      )}
+    </form>
+  )
+}
+
+export function PrayerRequests({
+  eventId,
+  language,
+}: {
+  eventId: string
+  /** The live stream's language: requests are listed translated into it. */
+  language: PrayerLanguage
+}) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const { user, guest, hasIdentity, displayName, signOut } = useAuth()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const pendingAction = useRef<(() => void) | null>(null)
+  const [prayError, setPrayError] = useState<string>()
+
+  // The caller's identity changes my_prayer_count, so it is part of the key.
+  const viewer = user?.uid ?? guest?.key ?? 'anonymous'
+  const queryKey = ['eventPrayerRequests', eventId, language, viewer]
 
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useInfiniteQuery({
-      queryKey: ['eventPrayerRequests', eventId],
-      queryFn: ({ pageParam }) => fetchPrayerRequests(eventId, pageParam),
+      queryKey,
+      queryFn: ({ pageParam }) => fetchPrayerRequests(eventId, pageParam, language),
       initialPageParam: 0,
       getNextPageParam: (last) => {
         const next = last.skip + last.prayer_requests.length
@@ -112,6 +339,69 @@ export function PrayerRequests({ eventId }: { eventId: string }) {
       retry: false,
       refetchOnWindowFocus: false,
     })
+
+  const updateRequests = (update: (request: PrayerRequest) => PrayerRequest) =>
+    queryClient.setQueryData<InfiniteData<PrayerRequestsResponse>>(queryKey, (old) =>
+      old
+        ? {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              prayer_requests: page.prayer_requests.map(update),
+            })),
+          }
+        : old,
+    )
+
+  const pray = useMutation({
+    mutationFn: async (messageId: string) => {
+      const { data } = await api.post<PrayResponse>(
+        `/api/v1/events/${eventId}/prayer-requests/prayers`,
+        { message_ids: [messageId], count: 1 },
+      )
+      return data
+    },
+    onMutate: () => setPrayError(undefined),
+    onSuccess: (result) => {
+      const states = new Map(result.prayers.map((p) => [p.message_id, p]))
+      updateRequests((request) => {
+        const state = states.get(request.id)
+        return state
+          ? {
+              ...request,
+              prayer_count: state.prayer_count,
+              total_prayer_count: state.total_prayer_count,
+              my_prayer_count: state.my_prayer_count,
+            }
+          : request
+      })
+    },
+    onError: (e, messageId) => {
+      setPrayError(errorMessage(e, t))
+      if (isAxiosError(e) && e.response?.data?.detail === 'PRAYER_REQUEST_COMPLETED') {
+        updateRequests((request) =>
+          request.id === messageId ? { ...request, is_completed: true } : request,
+        )
+      }
+    },
+  })
+
+  const requireIdentity = (then: () => void) => {
+    pendingAction.current = then
+    setDialogOpen(true)
+  }
+
+  const handlePray = (request: PrayerRequest) => {
+    const send = () => pray.mutate(request.id)
+    if (!hasIdentity) requireIdentity(send)
+    else send()
+  }
+
+  const handlePosted = () => {
+    // Refetch from the first page: the new request lands at the top, with its
+    // translation status as the backend sees it.
+    queryClient.invalidateQueries({ queryKey: ['eventPrayerRequests', eventId] })
+  }
 
   const requests = data?.pages.flatMap((page) => page.prayer_requests) ?? []
   const total = data?.pages[0]?.total ?? 0
@@ -125,7 +415,32 @@ export function PrayerRequests({ eventId }: { eventId: string }) {
         {total > 0 && <span className="text-sm text-muted-foreground">{total}</span>}
       </header>
 
+      {hasIdentity && displayName && (
+        <div className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-2 text-xs text-muted-foreground">
+          <span className="truncate">
+            {user
+              ? t('identity.signedInAs', { name: displayName })
+              : t('identity.guestAs', { name: displayName })}
+          </span>
+          <button
+            type="button"
+            onClick={() => signOut()}
+            className="flex shrink-0 items-center gap-1 underline underline-offset-4 hover:text-[#3D3D3A]"
+          >
+            <LogOut className="h-3 w-3" />
+            {t('identity.signOut')}
+          </button>
+        </div>
+      )}
+
+      <Composer
+        eventId={eventId}
+        onRequireIdentity={requireIdentity}
+        onPosted={handlePosted}
+      />
+
       <div className="flex-1 overflow-y-auto px-4">
+        {prayError && <p className="pt-3 text-xs text-destructive">{prayError}</p>}
         {isLoading && (
           <p className="py-4 text-sm text-muted-foreground">{t('prayerRequests.loading')}</p>
         )}
@@ -139,7 +454,12 @@ export function PrayerRequests({ eventId }: { eventId: string }) {
         {requests.length > 0 && (
           <ul>
             {requests.map((request) => (
-              <PrayerRequestItem key={request.id} request={request} />
+              <PrayerRequestItem
+                key={request.id}
+                request={request}
+                onPray={handlePray}
+                praying={pray.isPending && pray.variables === request.id}
+              />
             ))}
           </ul>
         )}
@@ -158,6 +478,20 @@ export function PrayerRequests({ eventId }: { eventId: string }) {
           </div>
         )}
       </div>
+
+      <IdentityDialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open)
+          // Dismissed without choosing: drop the post or prayer it was for.
+          if (!open) pendingAction.current = null
+        }}
+        onDone={() => {
+          const action = pendingAction.current
+          pendingAction.current = null
+          action?.()
+        }}
+      />
     </section>
   )
 }

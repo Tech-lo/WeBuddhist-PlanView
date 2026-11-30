@@ -111,6 +111,43 @@
     "anonymous": "匿名",
     "praying_one": "{{count}} 人在祈祷",
     "praying_other": "{{count}} 人在祈祷",
-    "accomplished": "已圆满"
+    "accomplished": "已圆满",
+    "composerPlaceholder": "分享祈祷请求…",
+    "intention": "发愿",
+    "noIntention": "无发愿",
+    "submit": "发布",
+    "pray": "祈祷",
+    "prayedTimes_one": "已祈祷 {{count}} 次",
+    "prayedTimes_other": "已祈祷 {{count}} 次",
+    "guestBadge": "（访客）",
+    "translatedShowOriginal": "已翻译 · 显示原文",
+    "showTranslation": "显示译文",
+    "errors": {
+      "generic": "出了点问题，请重试。",
+      "eventEnded": "活动已结束，不再接受新的祈祷请求。",
+      "identityRequired": "请先登录或输入访客名字。",
+      "tooLong": "祈祷请求最多 {{max}} 个字符。",
+      "invalidIntention": "此活动不提供该发愿。",
+      "inappropriate": "请删除不当用语后重试。",
+      "completed": "此祈祷请求已圆满。",
+      "signedOut": "登录已过期，请重新登录。",
+      "tooMany": "祈祷过于频繁，请稍候。",
+      "notFound": "此祈祷请求已不存在。",
+      "tooManyRequests": "您最近已发布多条祈祷请求，请稍后再试。"
+    }
+  },
+  "identity": {
+    "title": "一起祈祷",
+    "description": "登录，或仅以名字作为访客继续。你的名字会显示在你的祈祷请求旁。",
+    "signInGoogle": "使用 Google 登录",
+    "or": "或",
+    "guestNameLabel": "你的名字",
+    "guestNamePlaceholder": "显示在你的请求旁的名字",
+    "continueAsGuest": "以访客身份继续",
+    "guestHint": "无需账户，只会分享你的名字。",
+    "signInError": "无法登录，请重试。",
+    "signedInAs": "已登录：{{name}}",
+    "guestAs": "访客：{{name}}",
+    "signOut": "退出"
   }
 }

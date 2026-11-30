@@ -46,6 +46,17 @@ This is the frontend application for the WeBuddhist Plan Viewer, designed to vie
    npm run test
    ```
 
+## Deployment domains
+
+The app is served at https://plan.webuddhist.com and also at
+https://practice.webuddhist.com. Event pages let viewers sign in with Firebase
+(Google) or continue as a guest to post and pray for prayer requests.
+
+For Firebase sign-in to work on a domain, it must be listed in Firebase
+Console → Authentication → Settings → **Authorized domains**. Make sure both
+`plan.webuddhist.com` and `practice.webuddhist.com` are there (`localhost` is
+included by default).
+
 ## Available Scripts
 
 - `npm run dev` - Start development server

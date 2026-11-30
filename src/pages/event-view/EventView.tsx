@@ -17,6 +17,7 @@ import { LANG_QUERY_PARAM, parseAppLocale } from '@/i18n/locale-utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { getImageUrl } from '@/types/image'
 import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event'
+import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 
 // Fetched without `language`: passing it makes the backend drop videos in
@@ -116,20 +117,42 @@ function EventDescription({ text, fontClass }: { text: string; fontClass: string
   )
 }
 
-function LiveVideo({ videos }: { videos: EventYoutube[] }) {
-  const { t } = useTranslation()
-
-  // Distinct languages in display order, lowercased (backend sends "EN").
-  const languages = [...new Set(
-    [...videos]
+/** Distinct video languages in display order, lowercased (backend sends "EN"). */
+function videoLanguages(videos: EventYoutube[] | undefined): string[] {
+  return [...new Set(
+    [...(videos ?? [])]
       .sort((a, b) => a.display_order - b.display_order)
       .map((v) => v.language.toLowerCase()),
   )]
-  const defaultLanguage = languages.includes('en') ? 'en' : languages[0]
-  const [selectedLanguage, setSelectedLanguage] = useState(defaultLanguage)
+}
+
+/** The stream language shown: the viewer's pick, else English, else the first. */
+function resolveVideoLanguage(languages: string[], selected: string | undefined) {
+  if (selected && languages.includes(selected)) return selected
+  return languages.includes('en') ? 'en' : languages[0]
+}
+
+/** Prayer requests are translated into EN, BO and ZH; anything else reads English. */
+function toPrayerLanguage(language: string | undefined): PrayerLanguage {
+  const upper = (language ?? '').toUpperCase()
+  return upper === 'BO' || upper === 'ZH' ? upper : 'EN'
+}
+
+function LiveVideo({
+  videos,
+  selectedLanguage,
+  onLanguageChange,
+}: {
+  videos: EventYoutube[]
+  selectedLanguage: string | undefined
+  onLanguageChange: (language: string) => void
+}) {
+  const { t } = useTranslation()
+
+  const languages = videoLanguages(videos)
   const [selectedVideoId, setSelectedVideoId] = useState<string>()
 
-  const language = languages.includes(selectedLanguage) ? selectedLanguage : defaultLanguage
+  const language = resolveVideoLanguage(languages, selectedLanguage)
   const languageVideos = videos
     .filter((v) => sameLang(v.language, language))
     .sort((a, b) => a.display_order - b.display_order)
@@ -154,7 +177,7 @@ function LiveVideo({ videos }: { videos: EventYoutube[] }) {
               variant={lng === language ? 'default' : 'outline'}
               aria-pressed={lng === language}
               onClick={() => {
-                setSelectedLanguage(lng)
+                onLanguageChange(lng)
                 setSelectedVideoId(undefined)
               }}
             >
@@ -190,6 +213,7 @@ const EventView = () => {
   const [params] = useSearchParams()
   const language = parseAppLocale(params.get(LANG_QUERY_PARAM)) ?? 'en'
   const dateLocale = useDateLocale()
+  const [videoLanguage, setVideoLanguage] = useState<string>()
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['event', eventId],
@@ -204,6 +228,12 @@ const EventView = () => {
   // `image_url` is a raw storage key, so only the presigned `image` set is usable.
   const imageSrc = getImageUrl(data?.image, 'original')
   const links = byLanguage(data?.links, language)
+  // Prayer requests follow the stream the viewer is watching; with no stream,
+  // the page language.
+  const streamLanguages = videoLanguages(data?.youtube)
+  const prayerLanguage = toPrayerLanguage(
+    streamLanguages.length ? resolveVideoLanguage(streamLanguages, videoLanguage) : language,
+  )
 
   const formatDate = (iso: string) => format(parseISO(iso), 'PPP', { locale: dateLocale })
   const dateRange = data
@@ -237,7 +267,11 @@ const EventView = () => {
         <section className="flex flex-col gap-6">
           {/* The live video takes the top spot; the event image is the fallback. */}
           {data.youtube?.length ? (
-            <LiveVideo videos={data.youtube} />
+            <LiveVideo
+              videos={data.youtube}
+              selectedLanguage={videoLanguage}
+              onLanguageChange={setVideoLanguage}
+            />
           ) : imageSrc && (
             <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
               <img
@@ -337,7 +371,7 @@ const EventView = () => {
         </section>
 
         <aside className="lg:sticky lg:top-6">
-          <PrayerRequests eventId={data.id} />
+          <PrayerRequests eventId={data.id} language={prayerLanguage} />
         </aside>
         </div>
       )}
