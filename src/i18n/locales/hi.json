@@ -158,6 +158,11 @@
     "likes_one": "{{count}} लाइक",
     "likes_other": "{{count}} लाइक",
     "comments_one": "{{count}} टिप्पणी",
-    "comments_other": "{{count}} टिप्पणियाँ"
+    "comments_other": "{{count}} टिप्पणियाँ",
+    "imageViewer": "छवि दर्शक",
+    "zoomImage": "छवि देखें",
+    "close": "बंद करें",
+    "previousImage": "पिछली छवि",
+    "nextImage": "अगली छवि"
   }
 }

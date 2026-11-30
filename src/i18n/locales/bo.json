@@ -158,6 +158,11 @@
     "likes_one": "དགའ་བ་ {{count}}",
     "likes_other": "དགའ་བ་ {{count}}",
     "comments_one": "བསམ་ཚུལ་ {{count}}",
-    "comments_other": "བསམ་ཚུལ་ {{count}}"
+    "comments_other": "བསམ་ཚུལ་ {{count}}",
+    "imageViewer": "པར་རིས་ལྟ་ཆས།",
+    "zoomImage": "པར་རིས་ལྟ་བ།",
+    "close": "ཁ་རྒྱག",
+    "previousImage": "པར་རིས་སྔ་མ།",
+    "nextImage": "པར་རིས་རྗེས་མ།"
   }
 }

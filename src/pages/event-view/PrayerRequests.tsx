@@ -28,6 +28,9 @@ import type {
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
+import { fallbackMantra, showFloatingMantra } from './floating-mantra'
+
+type Origin = { x: number; y: number }
 
 const PAGE_SIZE = 20
 const BODY_MAX_LENGTH = 280
@@ -98,7 +101,7 @@ function PrayerRequestItem({
   praying,
 }: {
   request: PrayerRequest
-  onPray: (request: PrayerRequest) => void
+  onPray: (request: PrayerRequest, origin: Origin) => void
   praying: boolean
 }) {
   const { t } = useTranslation()
@@ -188,7 +191,10 @@ function PrayerRequestItem({
             variant={myCount > 0 ? 'secondary' : 'outline'}
             className="ml-auto h-7"
             disabled={praying}
-            onClick={() => onPray(request)}
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              onPray(request, { x: box.left + box.width / 2, y: box.top + box.height / 2 })
+            }}
           >
             <HandHeart className="h-3.5 w-3.5" />
             {myCount > 0
@@ -316,7 +322,7 @@ export function PrayerRequests({
   /** The live stream's language: requests are listed translated into it. */
   language: PrayerLanguage
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { user, guest, hasIdentity, displayName, signOut } = useAuth()
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -391,8 +397,20 @@ export function PrayerRequests({
     setDialogOpen(true)
   }
 
-  const handlePray = (request: PrayerRequest) => {
-    const send = () => pray.mutate(request.id)
+  // As in the app: the event's mantra (pronunciation first), else the
+  // built-in one for the UI language.
+  const eventMantra = data?.pages[0]?.mantra
+  const mantraText =
+    eventMantra?.pronunciation?.trim() ||
+    eventMantra?.mantra?.trim() ||
+    fallbackMantra(i18n.language)
+
+  const handlePray = (request: PrayerRequest, origin: Origin) => {
+    const send = () => {
+      // Floats on every tap, before the server answers, like a tapped heart.
+      showFloatingMantra({ origin, text: mantraText, accent: request.intention?.color })
+      pray.mutate(request.id)
+    }
     if (!hasIdentity) requireIdentity(send)
     else send()
   }

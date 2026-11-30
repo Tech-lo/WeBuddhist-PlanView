@@ -158,6 +158,11 @@
     "likes_one": "{{count}} 个赞",
     "likes_other": "{{count}} 个赞",
     "comments_one": "{{count}} 条评论",
-    "comments_other": "{{count}} 条评论"
+    "comments_other": "{{count}} 条评论",
+    "imageViewer": "图片查看器",
+    "zoomImage": "查看图片",
+    "close": "关闭",
+    "previousImage": "上一张",
+    "nextImage": "下一张"
   }
 }

@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
-import { ExternalLink, Heart, MessageCircle } from 'lucide-react'
+import { Dialog as DialogPrimitive } from 'radix-ui'
+import { ChevronLeft, ChevronRight, ExternalLink, Heart, MessageCircle, X } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/atom/button'
 import { useDateLocale } from '@/i18n/use-date-locale'
@@ -21,9 +23,93 @@ const fetchSpacePosts = async (groupId: string, skip: number): Promise<GroupPost
 const byOrder = <T extends { display_order: number }>(items: T[] | undefined) =>
   [...(items ?? [])].sort((a, b) => a.display_order - b.display_order)
 
+/** Full-screen view of a post's images, like a web lightbox: the arrows (or
+ * arrow keys) step through them; Esc or a click on the dark area closes. */
+function ImageLightbox({
+  images,
+  index,
+  onIndexChange,
+  onClose,
+}: {
+  images: string[]
+  index: number | null
+  onIndexChange: (index: number) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const open = index !== null
+  const current = index ?? 0
+  const many = images.length > 1
+  const step = (delta: number) =>
+    onIndexChange((current + delta + images.length) % images.length)
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/90 data-open:animate-in data-open:fade-in-0" />
+        <DialogPrimitive.Content
+          className="fixed inset-0 z-50 flex items-center justify-center outline-none"
+          aria-describedby={undefined}
+          onKeyDown={(e) => {
+            if (!many) return
+            if (e.key === 'ArrowRight') step(1)
+            if (e.key === 'ArrowLeft') step(-1)
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose()
+          }}
+        >
+          <DialogPrimitive.Title className="sr-only">{t('spacePosts.imageViewer')}</DialogPrimitive.Title>
+          {open && (
+            <img
+              src={images[current]}
+              alt=""
+              className="max-h-[90dvh] max-w-[92vw] select-none object-contain"
+            />
+          )}
+
+          <DialogPrimitive.Close
+            className="absolute top-4 right-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+            aria-label={t('spacePosts.close')}
+          >
+            <X className="h-5 w-5" />
+          </DialogPrimitive.Close>
+
+          {many && (
+            <>
+              <button
+                type="button"
+                onClick={() => step(-1)}
+                aria-label={t('spacePosts.previousImage')}
+                className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button
+                type="button"
+                onClick={() => step(1)}
+                aria-label={t('spacePosts.nextImage')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
+              <span className="absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-white/80">
+                {current + 1} / {images.length}
+              </span>
+            </>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
 function PostMedia({ media }: { media: GroupPostMedia[] }) {
+  const { t } = useTranslation()
+  const [zoomed, setZoomed] = useState<number | null>(null)
   const visual = media.filter((m) => m.url && m.media_type !== 'AUDIO')
   const audio = media.filter((m) => m.url && m.media_type === 'AUDIO')
+  const images = visual.filter((m) => m.media_type === 'IMAGE').map((m) => m.url!)
   if (!visual.length && !audio.length) return null
 
   return (
@@ -41,19 +127,32 @@ function PostMedia({ media }: { media: GroupPostMedia[] }) {
                 className="w-full max-h-[480px] rounded-lg bg-black object-contain"
               />
             ) : (
-              <img
+              <button
                 key={m.id}
-                src={m.url!}
-                alt=""
-                loading="lazy"
-                className={`w-full rounded-lg object-cover ${
-                  visual.length > 1 ? 'aspect-square' : 'max-h-[480px]'
-                }`}
-              />
+                type="button"
+                onClick={() => setZoomed(images.indexOf(m.url!))}
+                aria-label={t('spacePosts.zoomImage')}
+                className="block w-full cursor-zoom-in overflow-hidden rounded-lg"
+              >
+                <img
+                  src={m.url!}
+                  alt=""
+                  loading="lazy"
+                  className={`w-full object-cover transition-transform hover:scale-[1.02] ${
+                    visual.length > 1 ? 'aspect-square' : 'max-h-[480px]'
+                  }`}
+                />
+              </button>
             ),
           )}
         </div>
       )}
+      <ImageLightbox
+        images={images}
+        index={zoomed}
+        onIndexChange={setZoomed}
+        onClose={() => setZoomed(null)}
+      />
       {audio.map((m) => (
         <audio key={m.id} src={m.url!} controls preload="none" className="w-full" />
       ))}
@@ -61,23 +160,24 @@ function PostMedia({ media }: { media: GroupPostMedia[] }) {
   )
 }
 
-function PostItem({ post }: { post: GroupPost }) {
+function PostItem({ post, groupName }: { post: GroupPost; groupName?: string | null }) {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
-  const author = post.creator_name || post.group_name
+  // Posts speak for the space, so the space is named, not whoever wrote them.
+  const spaceName = post.group_name || groupName
 
   return (
     <li className="flex flex-col gap-3 border-b border-[#ECECEC] py-5 last:border-b-0">
       <div className="flex items-center gap-2">
-        {(post.creator_image_url || post.group_avatar_url) && (
+        {post.group_avatar_url && (
           <img
-            src={(post.creator_image_url || post.group_avatar_url)!}
+            src={post.group_avatar_url}
             alt=""
             className="h-8 w-8 shrink-0 rounded-full object-cover"
           />
         )}
         <div className="min-w-0">
-          {author && <p className="truncate text-sm font-medium text-[#3D3D3A]">{author}</p>}
+          {spaceName && <p className="truncate text-sm font-medium text-[#3D3D3A]">{spaceName}</p>}
           <p className="text-xs text-muted-foreground">
             {formatDistanceToNow(parseISO(post.published_at), {
               addSuffix: true,
@@ -159,7 +259,7 @@ export function SpacePosts({ groupId, groupName }: { groupId: string; groupName?
       {posts.length > 0 && (
         <ul>
           {posts.map((post) => (
-            <PostItem key={post.id} post={post} />
+            <PostItem key={post.id} post={post} groupName={groupName} />
           ))}
         </ul>
       )}

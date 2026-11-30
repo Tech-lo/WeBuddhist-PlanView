@@ -39,11 +39,23 @@ export interface PrayerRequest {
   created_at?: string | null
 }
 
+/** The mantra floated up on each prayer: the event's, else its group's, else
+ * its tradition's default. Only on the first page. */
+export interface PrayerMantra {
+  id: string
+  language?: string | null
+  title?: string | null
+  mantra?: string | null
+  pronunciation?: string | null
+}
+
 export interface PrayerRequestsResponse {
   prayer_requests: PrayerRequest[]
   skip: number
   limit: number
   total: number
+  /** Left out when the event has none: the page uses its built-in one. */
+  mantra?: PrayerMantra | null
 }
 
 export interface CreatePrayerRequestBody {
