@@ -12,8 +12,9 @@ export interface PrayerIntentionsResponse {
   intentions: PrayerIntention[]
 }
 
-/** Languages prayer requests are translated into. */
-export type PrayerLanguage = 'EN' | 'BO' | 'ZH'
+/** A language code, uppercase (e.g. "EN", "HI", "ZH-HANS"). Requests are
+ * translated into every site language; the backend reads any other as EN. */
+export type PrayerLanguage = string
 
 export interface PrayerRequest {
   id: string

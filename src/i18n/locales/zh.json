@@ -148,7 +148,30 @@
     "signInError": "无法登录，请重试。",
     "signedInAs": "已登录：{{name}}",
     "guestAs": "访客：{{name}}",
-    "signOut": "退出"
+    "signOut": "退出",
+    "signInPhone": "使用手机号登录",
+    "back": "返回",
+    "phone": {
+      "title": "手机号登录",
+      "description": "我们将向您发送 6 位验证码。",
+      "numberLabel": "手机号",
+      "numberHint": "请包含国家代码，例如 +86 或 +1。",
+      "sendCode": "发送验证码",
+      "codeSent": "请输入发送至 {{phone}} 的验证码。",
+      "codeLabel": "验证码",
+      "verify": "验证",
+      "nameDescription": "欢迎！请填写您的姓名以完成账户创建。",
+      "firstName": "名",
+      "lastName": "姓",
+      "finish": "完成",
+      "invalidNumber": "手机号格式不正确，请检查国家代码。",
+      "tooMany": "尝试次数过多，请稍后再试。",
+      "sendError": "验证码发送失败，请重试。",
+      "wrongCode": "验证码不正确。",
+      "codeExpired": "验证码已过期，请返回重新发送。"
+    },
+    "signInRequiredTitle": "登录以继续",
+    "signInRequiredDescription": "点赞和评论需要账号。请使用 Google 或手机号码登录。"
   },
   "spacePosts": {
     "title": "此空间的帖子",
@@ -163,6 +186,14 @@
     "zoomImage": "查看图片",
     "close": "关闭",
     "previousImage": "上一张",
-    "nextImage": "下一张"
+    "nextImage": "下一张",
+    "commentPlaceholder": "写评论…",
+    "signInToComment": "登录后评论…",
+    "sendComment": "发送评论",
+    "commentError": "评论发送失败，请重试。",
+    "loadingComments": "正在加载评论…",
+    "commentsError": "无法加载评论。",
+    "noComments": "暂无评论。",
+    "loadMoreComments": "加载更多评论"
   }
 }

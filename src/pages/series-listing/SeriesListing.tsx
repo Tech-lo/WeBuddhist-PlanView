@@ -34,7 +34,17 @@ const SeriesListing = () => {
       <div className="px-4 flex flex-col gap-4">
         <h1 className="text-xl font-semibold text-[#3D3D3A]">{t('seriesListing.title')}</h1>
 
-        <ContentLanguageSelect value={language} onValueChange={setLanguage} />
+        <div className="flex items-center justify-between gap-2">
+          <ContentLanguageSelect value={language} onValueChange={setLanguage} />
+          <a
+            href="https://webuddhist.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-medium text-[#3D3D3A] underline-offset-4 hover:underline shrink-0"
+          >
+            WeBuddhist
+          </a>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-4 pb-8">

@@ -12,6 +12,14 @@ const GUEST_NAME_STORAGE = 'wb.guestName'
 
 export const GUEST_NAME_MAX_LENGTH = 50
 
+/** A first phone sign-in needs a name before the backend creates the profile. */
+export class NameRequiredError extends Error {
+  constructor() {
+    super('NAME_REQUIRED')
+    this.name = 'NameRequiredError'
+  }
+}
+
 export interface GuestIdentity {
   key: string
   name: string

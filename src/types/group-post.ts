@@ -48,3 +48,36 @@ export interface GroupPostsResponse {
   limit: number
   total: number
 }
+
+/** Mirrors `GroupPostCommentDTO` from /api/v1/groups/author/posts/{post_id}/comments. */
+export interface GroupPostCommentUser {
+  first_name: string
+  last_name?: string | null
+  display_name?: string | null
+  avatar_url?: string | null
+}
+
+export interface GroupPostComment {
+  id: string
+  post_id: string
+  parent_comment_id?: string | null
+  user: GroupPostCommentUser
+  text: string
+  created_at: string
+  updated_at?: string | null
+  like_count: number
+  liked_by_me: boolean
+}
+
+export interface GroupPostCommentsResponse {
+  comments: GroupPostComment[]
+  skip: number
+  limit: number
+  total: number
+}
+
+/** POST .../likes on a post or a comment: the count after the like. */
+export interface LikeResponse {
+  liked: boolean
+  like_count: number
+}

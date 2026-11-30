@@ -88,16 +88,32 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
   )]
 }
 
+/**
+ * A language's name in its own script ("मराठी", "မြန်မာ"), so a viewer can
+ * find their stream whatever the page language is. Falls back to the code.
+ */
+function nativeLanguageName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code)
+    if (name && name.toLowerCase() !== code) {
+      return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
+    }
+  } catch {
+    // Not a valid BCP 47 tag.
+  }
+  return code.toUpperCase()
+}
+
 /** The stream language shown: the viewer's pick, else English, else the first. */
 function resolveVideoLanguage(languages: string[], selected: string | undefined) {
   if (selected && languages.includes(selected)) return selected
   return languages.includes('en') ? 'en' : languages[0]
 }
 
-/** Prayer requests are translated into EN, BO and ZH; anything else reads English. */
+/** Prayer requests are translated into every site language; the backend reads
+ * a code it has no translations for as English. */
 function toPrayerLanguage(language: string | undefined): PrayerLanguage {
-  const upper = (language ?? '').toUpperCase()
-  return upper === 'BO' || upper === 'ZH' ? upper : 'EN'
+  return (language ?? '').trim().toUpperCase() || 'EN'
 }
 
 function LiveVideo({
@@ -143,7 +159,9 @@ function LiveVideo({
                 setSelectedVideoId(undefined)
               }}
             >
-              {t(`languages.${lng}`, { defaultValue: lng.toUpperCase() })}
+              <span lang={lng} className={contentLanguageFontClass(lng)}>
+                {nativeLanguageName(lng)}
+              </span>
             </Button>
           ))}
         </div>

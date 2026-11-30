@@ -148,7 +148,30 @@
     "signInError": "Couldn't sign in. Please try again.",
     "signedInAs": "Signed in as {{name}}",
     "guestAs": "Guest: {{name}}",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "signInPhone": "Sign in with phone number",
+    "back": "Back",
+    "phone": {
+      "title": "Sign in with phone",
+      "description": "We'll text you a 6-digit code.",
+      "numberLabel": "Phone number",
+      "numberHint": "Include your country code, e.g. +91 or +1.",
+      "sendCode": "Send code",
+      "codeSent": "Enter the code we sent to {{phone}}.",
+      "codeLabel": "Verification code",
+      "verify": "Verify",
+      "nameDescription": "Welcome! Tell us your name to finish creating your account.",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "finish": "Finish",
+      "invalidNumber": "That phone number doesn't look right. Check the country code.",
+      "tooMany": "Too many attempts. Please try again later.",
+      "sendError": "Couldn't send the code. Please try again.",
+      "wrongCode": "That code is incorrect.",
+      "codeExpired": "That code has expired. Go back and send a new one."
+    },
+    "signInRequiredTitle": "Sign in to continue",
+    "signInRequiredDescription": "Liking and commenting need an account. Sign in with Google or your phone number."
   },
   "spacePosts": {
     "title": "Posts from this space",
@@ -163,6 +186,14 @@
     "zoomImage": "View image",
     "close": "Close",
     "previousImage": "Previous image",
-    "nextImage": "Next image"
+    "nextImage": "Next image",
+    "commentPlaceholder": "Write a comment…",
+    "signInToComment": "Sign in to comment…",
+    "sendComment": "Send comment",
+    "commentError": "Your comment could not be sent. Please try again.",
+    "loadingComments": "Loading comments…",
+    "commentsError": "Comments could not be loaded.",
+    "noComments": "No comments yet.",
+    "loadMoreComments": "Load more comments"
   }
 }
