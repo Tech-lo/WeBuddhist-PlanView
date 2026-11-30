@@ -149,5 +149,15 @@
     "signedInAs": "Signed in as {{name}}",
     "guestAs": "Guest: {{name}}",
     "signOut": "Sign out"
+  },
+  "spacePosts": {
+    "title": "Posts from this space",
+    "titleNamed": "Posts from {{name}}",
+    "loading": "Loading posts…",
+    "loadMore": "Load more posts",
+    "likes_one": "{{count}} like",
+    "likes_other": "{{count}} likes",
+    "comments_one": "{{count}} comment",
+    "comments_other": "{{count}} comments"
   }
 }

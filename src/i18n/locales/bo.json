@@ -149,5 +149,15 @@
     "signedInAs": "{{name}} ནང་འཛུལ་བྱས་ཡོད།",
     "guestAs": "མགྲོན་པོ། {{name}}",
     "signOut": "ཕྱིར་ཐོན།"
+  },
+  "spacePosts": {
+    "title": "ས་གནས་འདིའི་འགྲེམས་སྤེལ།",
+    "titleNamed": "{{name}} ཡི་འགྲེམས་སྤེལ།",
+    "loading": "འགྲེམས་སྤེལ་ཕབ་ལེན་བྱེད་བཞིན་པ…",
+    "loadMore": "འགྲེམས་སྤེལ་མང་བ་ཕབ་ལེན།",
+    "likes_one": "དགའ་བ་ {{count}}",
+    "likes_other": "དགའ་བ་ {{count}}",
+    "comments_one": "བསམ་ཚུལ་ {{count}}",
+    "comments_other": "བསམ་ཚུལ་ {{count}}"
   }
 }

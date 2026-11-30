@@ -149,5 +149,15 @@
     "signedInAs": "已登录：{{name}}",
     "guestAs": "访客：{{name}}",
     "signOut": "退出"
+  },
+  "spacePosts": {
+    "title": "此空间的帖子",
+    "titleNamed": "{{name}} 的帖子",
+    "loading": "正在加载帖子…",
+    "loadMore": "加载更多帖子",
+    "likes_one": "{{count}} 个赞",
+    "likes_other": "{{count}} 个赞",
+    "comments_one": "{{count}} 条评论",
+    "comments_other": "{{count}} 条评论"
   }
 }

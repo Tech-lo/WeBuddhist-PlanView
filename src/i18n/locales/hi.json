@@ -149,5 +149,15 @@
     "signedInAs": "{{name}} के रूप में साइन इन",
     "guestAs": "अतिथि: {{name}}",
     "signOut": "साइन आउट"
+  },
+  "spacePosts": {
+    "title": "इस स्पेस की पोस्ट",
+    "titleNamed": "{{name}} की पोस्ट",
+    "loading": "पोस्ट लोड हो रही हैं…",
+    "loadMore": "और पोस्ट लोड करें",
+    "likes_one": "{{count}} लाइक",
+    "likes_other": "{{count}} लाइक",
+    "comments_one": "{{count}} टिप्पणी",
+    "comments_other": "{{count}} टिप्पणियाँ"
   }
 }

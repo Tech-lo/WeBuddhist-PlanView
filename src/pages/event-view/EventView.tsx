@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +19,7 @@ import { getImageUrl } from '@/types/image'
 import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event'
 import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
+import SpacePosts from './SpacePosts'
 
 // Fetched without `language`: passing it makes the backend drop videos in
 // other languages, which the live-video language picker needs. Metadata and
@@ -60,59 +61,20 @@ const markdownClassName =
   'text-[#3D3D3A] leading-relaxed [&_p:not(:last-child)]:mb-4 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#ECECEC] [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:mb-4 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-[#fbfbfb] [&_pre]:p-3 [&_code]:rounded-sm [&_code]:bg-[#fbfbfb] [&_code]:px-1 [&_hr]:my-4 [&_img]:rounded-lg'
 
 function EventDescription({ text, fontClass }: { text: string; fontClass: string }) {
-  const { t } = useTranslation()
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState(false)
-  const [overflows, setOverflows] = useState(false)
-
-  // Only offer "Read more" when the two-line clamp actually hides text.
-  // Measured while collapsed (clamped); re-measured on resize since wrapping changes.
-  useEffect(() => {
-    if (expanded) return
-    const el = contentRef.current
-    if (!el) return
-    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [text, expanded])
-
   return (
-    <div className="flex flex-col gap-1">
-      <div
-        ref={contentRef}
-        className={`${markdownClassName} ${fontClass} ${
-          expanded
-            ? ''
-            : // Clamp to two lines; flatten block spacing and hide media so the
-              // preview reads as two lines of text.
-              'line-clamp-2 [&_*]:my-0! [&_img]:hidden [&_pre]:hidden [&_hr]:hidden'
-        }`}
+    <div className={`${markdownClassName} ${fontClass}`}>
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ href, children }) => (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {children}
+            </a>
+          ),
+        }}
       >
-          <Markdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              a: ({ href, children }) => (
-                <a href={href} target="_blank" rel="noopener noreferrer">
-                  {children}
-                </a>
-              ),
-            }}
-          >
-            {text}
-          </Markdown>
-      </div>
-      {overflows && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="w-fit text-sm font-medium text-[#3D3D3A] underline underline-offset-4 hover:text-black"
-        >
-          {expanded ? t('eventView.showLess') : t('eventView.readMore')}
-        </button>
-      )}
+        {text}
+      </Markdown>
     </div>
   )
 }
@@ -368,6 +330,9 @@ const EventView = () => {
               ))}
             </div>
           )}
+
+          {/* The space's own posts, below the event itself. */}
+          <SpacePosts groupId={data.group_id} groupName={data.group_name} />
         </section>
 
         <aside className="lg:sticky lg:top-6">
