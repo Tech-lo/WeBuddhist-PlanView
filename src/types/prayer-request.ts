@@ -36,8 +36,26 @@ export interface PrayerRequest {
   total_prayer_count: number
   /** How many times the caller (signed-in user or guest) has prayed. */
   my_prayer_count?: number
+  /** The caller posted it (as themselves or as this browser's guest). Own
+   * requests show who is praying and have no Pray button. */
+  is_mine?: boolean
   is_completed: boolean
   created_at?: string | null
+}
+
+/** One signed-in person praying, from GET
+ * /api/v1/events/{event_id}/prayer-requests/{message_id}/praying-people.
+ * Sender-only; no per-person counts. */
+export interface PrayingPerson {
+  name?: string | null
+  avatar_url?: string | null
+}
+
+export interface PrayingPeopleResponse {
+  /** At most 10, heaviest pray-ers first. Guests are anonymous: not listed. */
+  people: PrayingPerson[]
+  /** Unique people praying, guests included. */
+  prayer_count: number
 }
 
 /** The mantra floated up on each prayer: the event's, else its group's, else

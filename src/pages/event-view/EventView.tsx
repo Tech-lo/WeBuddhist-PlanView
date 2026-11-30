@@ -143,8 +143,9 @@ function LiveVideo({
     <div className="flex flex-col gap-3">
       <VideoContent key={current.id} content={current.url} />
 
-      {languages.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {languages.length > 1 && (
+          <>
           <span className="text-sm text-muted-foreground">
             {t('eventView.videoLanguage')}
           </span>
@@ -164,8 +165,17 @@ function LiveVideo({
               </span>
             </Button>
           ))}
-        </div>
-      )}
+          </>
+        )}
+        <a
+          href="https://webuddhist.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ml-auto text-sm font-medium text-[#3D3D3A] underline-offset-4 hover:underline shrink-0"
+        >
+          WeBuddhist
+        </a>
+      </div>
 
       {/* Several videos in the same language: let the viewer switch between them. */}
       {languageVideos.length > 1 && (

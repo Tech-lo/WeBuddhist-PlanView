@@ -25,6 +25,7 @@ import type {
   PrayerLanguage,
   PrayerRequest,
   PrayerRequestsResponse,
+  PrayingPeopleResponse,
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
@@ -44,6 +45,16 @@ const fetchPrayerRequests = async (
   const { data } = await api.get<PrayerRequestsResponse>(
     `/api/v1/events/${eventId}/prayer-requests`,
     { params: { skip, limit: PAGE_SIZE, language } },
+  )
+  return data
+}
+
+const fetchPrayingPeople = async (
+  eventId: string,
+  messageId: string,
+): Promise<PrayingPeopleResponse> => {
+  const { data } = await api.get<PrayingPeopleResponse>(
+    `/api/v1/events/${eventId}/prayer-requests/${messageId}/praying-people`,
   )
   return data
 }
@@ -78,6 +89,8 @@ function errorMessage(error: unknown, t: TFunction): string {
       return t('prayerRequests.errors.inappropriate')
     case 'PRAYER_REQUEST_COMPLETED':
       return t('prayerRequests.errors.completed')
+    case 'CANNOT_PRAY_OWN_REQUEST':
+      return t('prayerRequests.errors.ownRequest')
   }
   if (status === 401) return t('prayerRequests.errors.signedOut')
   if (status === 429) return t('prayerRequests.errors.tooMany')
@@ -95,11 +108,97 @@ function initials(name: string | null | undefined): string {
     .join('')
 }
 
+/** The "N praying" label. On the viewer's own request, hovering it lists up
+ * to 10 people praying — names only, never how many times each prayed. */
+function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRequest }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const canPeek = !!request.is_mine && request.prayer_count > 0
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['prayingPeople', eventId, request.id],
+    queryFn: () => fetchPrayingPeople(eventId, request.id),
+    enabled: open && canPeek,
+    staleTime: 30 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+
+  const label = (
+    <span className="flex items-center gap-1">
+      <HandHeart className="h-3.5 w-3.5" />
+      {t('prayerRequests.praying', { count: request.prayer_count })}
+    </span>
+  )
+  if (!canPeek) return label
+
+  // Guests pray anonymously: they are in the count but not in the list.
+  const anonymous = data ? Math.max(data.prayer_count - data.people.length, 0) : 0
+
+  return (
+    <span
+      className="relative cursor-default"
+      tabIndex={0}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+    >
+      <span className="underline decoration-dotted underline-offset-4">{label}</span>
+      {open && (
+        <div
+          role="tooltip"
+          className="absolute bottom-full left-0 z-20 mb-1.5 w-max max-w-[240px] rounded-md border border-[#ECECEC] bg-white p-2 shadow-md"
+        >
+          {isLoading && (
+            <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
+          )}
+          {isError && (
+            <p className="text-xs text-muted-foreground">{t('prayerRequests.errors.generic')}</p>
+          )}
+          {data && (
+            <ul className="flex flex-col gap-1.5">
+              {data.people.map((person, index) => (
+                <li key={index} className="flex items-center gap-1.5">
+                  {person.avatar_url ? (
+                    <img
+                      src={person.avatar_url}
+                      alt=""
+                      className="h-4 w-4 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-muted text-[8px] font-medium text-muted-foreground"
+                    >
+                      {initials(person.name)}
+                    </div>
+                  )}
+                  <span className="truncate text-xs text-[#3D3D3A]">
+                    {person.name || t('prayerRequests.anonymous')}
+                  </span>
+                </li>
+              ))}
+              {anonymous > 0 && (
+                <li className="text-xs text-muted-foreground">
+                  {t('prayerRequests.prayingOthers', { count: anonymous })}
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+    </span>
+  )
+}
+
 function PrayerRequestItem({
+  eventId,
   request,
   onPray,
   praying,
 }: {
+  eventId: string
   request: PrayerRequest
   onPray: (request: PrayerRequest, origin: Origin) => void
   praying: boolean
@@ -176,16 +275,13 @@ function PrayerRequestItem({
       )}
 
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <HandHeart className="h-3.5 w-3.5" />
-          {t('prayerRequests.praying', { count: request.prayer_count })}
-        </span>
+        <PrayingLabel eventId={eventId} request={request} />
         {request.is_completed ? (
           <span className="flex items-center gap-1 text-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5" />
             {t('prayerRequests.accomplished')}
           </span>
-        ) : (
+        ) : request.is_mine ? null : (
           <Button
             size="sm"
             variant={myCount > 0 ? 'secondary' : 'outline'}
@@ -474,6 +570,7 @@ export function PrayerRequests({
             {requests.map((request) => (
               <PrayerRequestItem
                 key={request.id}
+                eventId={eventId}
                 request={request}
                 onPray={handlePray}
                 praying={pray.isPending && pray.variables === request.id}
