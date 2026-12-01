@@ -25,7 +25,7 @@ export function fallbackMantra(language: string): string {
 
 /** Neutral accent when a request has no intention (the app's grey800). */
 const DEFAULT_ACCENT = '#3D3D3A'
-const DURATION_MS = 2400
+const DURATION_MS = 4000
 const TOP_MARGIN = 24
 const MIN_RISE = 160
 const SWAY = 14

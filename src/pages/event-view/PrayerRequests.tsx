@@ -148,7 +148,7 @@ function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRe
       {open && (
         <div
           role="tooltip"
-          className="absolute bottom-full left-0 z-20 mb-1.5 w-max max-w-[240px] rounded-md border border-[#ECECEC] bg-white p-2 shadow-md"
+          className="absolute left-0 top-full z-20 mt-1.5 w-max max-w-[240px] rounded-md border border-[#ECECEC] bg-white p-2 shadow-md"
         >
           {isLoading && (
             <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
@@ -457,9 +457,17 @@ export function PrayerRequests({
 
   const pray = useMutation({
     mutationFn: async (messageId: string) => {
+      // A guest's name travels with the prayer so the request's sender can
+      // see who is praying. Read at send time, as the composer does: an
+      // identity chosen in the dialog just now is not in this render yet.
+      const guestName = auth.currentUser ? undefined : loadGuestIdentity()?.name
       const { data } = await api.post<PrayResponse>(
         `/api/v1/events/${eventId}/prayer-requests/prayers`,
-        { message_ids: [messageId], count: 1 },
+        {
+          message_ids: [messageId],
+          count: 1,
+          ...(guestName ? { display_name: guestName } : {}),
+        },
       )
       return data
     },
