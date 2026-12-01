@@ -42,7 +42,7 @@ const SeriesListing = () => {
             rel="noopener noreferrer"
             className="text-sm font-medium text-[#3D3D3A] underline-offset-4 hover:underline shrink-0"
           >
-            WeBuddhist
+            {t('common.continueOnWeBuddhist')}
           </a>
         </div>
       </div>

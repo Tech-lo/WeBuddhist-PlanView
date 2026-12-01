@@ -108,12 +108,12 @@ function initials(name: string | null | undefined): string {
     .join('')
 }
 
-/** The "N praying" label. On the viewer's own request, hovering it lists up
- * to 10 people praying — names only, never how many times each prayed. */
+/** The "N praying" label. Hovering it lists up to 10 people praying and how
+ * many times each prayed, on every request, whoever posted it. */
 function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRequest }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const canPeek = !!request.is_mine && request.prayer_count > 0
+  const canPeek = request.prayer_count > 0
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['prayingPeople', eventId, request.id],
@@ -132,7 +132,8 @@ function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRe
   )
   if (!canPeek) return label
 
-  // Guests pray anonymously: they are in the count but not in the list.
+  // A guest who gave no name is in the count but not in the list, as is
+  // anyone past the first ten.
   const anonymous = data ? Math.max(data.prayer_count - data.people.length, 0) : 0
 
   return (
@@ -176,6 +177,9 @@ function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRe
                   )}
                   <span className="truncate text-xs text-[#3D3D3A]">
                     {person.name || t('prayerRequests.anonymous')}
+                  </span>
+                  <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-muted-foreground">
+                    {t('prayerRequests.personTimes', { count: person.prayer_count })}
                   </span>
                 </li>
               ))}

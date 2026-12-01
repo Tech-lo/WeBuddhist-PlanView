@@ -193,3 +193,18 @@ html.tibetan-font * {
   .rich-html h5 { font-size: 0.83em; font-weight: bold; }
   .rich-html h6 { font-size: 0.67em; font-weight: bold; }
 }
+/* Scrollbars stay hidden everywhere — the page is embedded in an iframe, where
+ * a visible bar cuts into the layout. Scrolling itself is untouched: wheel,
+ * touch, keys and programmatic scrolling all still work. */
+@layer base {
+  * {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* old Edge/IE */
+  }
+
+  *::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none; /* Chrome, Safari */
+  }
+}
