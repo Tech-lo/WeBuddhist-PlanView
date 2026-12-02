@@ -17,11 +17,13 @@ import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Conte
 import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
 import { nativeLanguageName } from '@/i18n/language-names'
 import { useDateLocale } from '@/i18n/use-date-locale'
+import { useLocale } from '@/i18n/use-locale'
 import { getImageUrl } from '@/types/image'
 import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event'
 import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
+import { RequestWordingProvider, wordingForTradition } from './request-wording'
 
 // Fetched without `language`: passing it makes the backend drop videos in
 // other languages, which the live-video language picker needs. Metadata and
@@ -106,7 +108,8 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
  *
  * `preferred` only seeds the initial choice. Once the viewer picks a stream
  * language it stands on its own, and changing the interface language does
- * not move them off it.
+ * not move them off it — the page follows the stream, not the other way
+ * round (see `handleVideoLanguageChange`).
  */
 function resolveVideoLanguage(
   languages: string[],
@@ -133,7 +136,8 @@ function LiveVideo({
   videos: EventYoutube[]
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
-  /** Seeds the first stream pick only; the two stay independent after that. */
+  /** Seeds the first stream pick only; after that the stream leads, and
+   * picking one switches the interface into its language. */
   uiLanguage: string
 }) {
   const { t } = useTranslation()
@@ -214,7 +218,24 @@ const EventView = () => {
   const [params] = useSearchParams()
   const language = parseAppLanguage(params.get(LANG_QUERY_PARAM)) ?? 'en'
   const dateLocale = useDateLocale()
+  const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
+
+  /**
+   * Picking a stream language switches the whole page into it, so the viewer
+   * reads the event — and posts prayer requests — in the language they are
+   * listening in. Only an explicit pick syncs: the stream the page opens on
+   * already prefers the interface language, and falling back to English
+   * there must not drag the interface along with it.
+   *
+   * A stream language the platform does not serve leaves the interface where
+   * it is, since there is nothing to switch it to.
+   */
+  const handleVideoLanguageChange = (streamLanguage: string) => {
+    setVideoLanguage(streamLanguage)
+    const uiLanguage = parseAppLanguage(streamLanguage)
+    if (uiLanguage) setLocale(uiLanguage)
+  }
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['event', eventId],
@@ -225,8 +246,8 @@ const EventView = () => {
   })
 
   // The event's own content — title, description, prayer requests — follows
-  // the interface language the viewer chose, not the stream they are
-  // watching: someone reading the page in Tibetan can listen in English.
+  // the interface language, which a stream pick also moves: someone
+  // switching to the Tibetan stream reads the page in Tibetan too.
   const contentLanguage = language
   const prayerLanguage = toPrayerLanguage(contentLanguage)
 
@@ -282,7 +303,7 @@ const EventView = () => {
             <LiveVideo
               videos={data.youtube}
               selectedLanguage={videoLanguage}
-              onLanguageChange={setVideoLanguage}
+              onLanguageChange={handleVideoLanguageChange}
               uiLanguage={language}
             />
           ) : imageSrc && (
@@ -393,8 +414,14 @@ const EventView = () => {
           <SpacePosts groupId={data.group_id} groupName={data.group_name} />
         </section>
 
+        {/* Prayer or blessing requests, whichever the space's tradition
+            asks for. */}
         <aside className="lg:sticky lg:top-6">
-          <PrayerRequests eventId={data.id} language={prayerLanguage} />
+          <RequestWordingProvider
+            value={wordingForTradition(data.group_tradition?.code)}
+          >
+            <PrayerRequests eventId={data.id} language={prayerLanguage} />
+          </RequestWordingProvider>
         </aside>
         </div>
       )}

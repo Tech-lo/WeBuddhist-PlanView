@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { ConfirmationResult } from 'firebase/auth'
 import { ArrowLeft, Phone, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/atom/button'
@@ -12,6 +11,7 @@ import {
 } from '@/components/ui/atom/dialog'
 import { useAuth } from '@/auth/AuthContext'
 import { GUEST_NAME_MAX_LENGTH, NameRequiredError } from '@/auth/identity'
+import { useWordedT } from './request-wording'
 
 type Step = 'choose' | 'phone' | 'code' | 'name'
 
@@ -47,7 +47,7 @@ export function IdentityDialog({
   onDone?: () => void
   allowGuest?: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const {
     signIn,
     sendPhoneCode,

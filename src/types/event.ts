@@ -9,6 +9,14 @@ export interface EventMetadataItem {
   language: string
 }
 
+/** The space's tradition, as `GET /traditions` codes them (e.g. "pali"). */
+export interface GroupTradition {
+  id: string
+  code: string
+  /** Localized to the requested language, falling back to English. */
+  name?: string | null
+}
+
 export interface LinkedResource {
   id: string
   name?: string | null
@@ -51,6 +59,9 @@ export interface EventDetail {
   group_id: string
   group_name?: string | null
   group_avatar_url?: string | null
+  /** The tradition the space practises; the page words prayer vs blessing
+   * requests from it. Older backends leave it out. */
+  group_tradition?: GroupTradition | null
   location?: EventLocation | null
   start_date: string
   end_date: string

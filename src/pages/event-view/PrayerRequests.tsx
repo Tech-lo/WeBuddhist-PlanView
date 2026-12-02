@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
 import { CheckCircle2, HandHeart, LogOut } from 'lucide-react'
@@ -30,6 +29,7 @@ import type {
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
+import { useWordedT, type WordedT } from './request-wording'
 
 type Origin = { x: number; y: number }
 
@@ -67,7 +67,7 @@ const fetchIntentions = async (eventId: string): Promise<PrayerIntentionsRespons
 }
 
 /** A user-facing message for a failed post or prayer. */
-function errorMessage(error: unknown, t: TFunction): string {
+function errorMessage(error: unknown, t: WordedT): string {
   if (!isAxiosError(error)) return t('prayerRequests.errors.generic')
   const status = error.response?.status
   const detail = error.response?.data?.detail
@@ -111,7 +111,7 @@ function initials(name: string | null | undefined): string {
 /** The "N praying" label. Hovering it lists up to 10 people praying and how
  * many times each prayed, on every request, whoever posted it. */
 function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRequest }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const [open, setOpen] = useState(false)
   const canPeek = request.prayer_count > 0
 
@@ -207,7 +207,7 @@ function PrayerRequestItem({
   onPray: (request: PrayerRequest, origin: Origin) => void
   praying: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const dateLocale = useDateLocale()
   const [showOriginal, setShowOriginal] = useState(false)
   const name = request.sender_name || t('prayerRequests.anonymous')
@@ -316,7 +316,7 @@ function Composer({
   onRequireIdentity: (then: () => void) => void
   onPosted: (request: PrayerRequest) => void
 }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const { hasIdentity, guest } = useAuth()
   const [body, setBody] = useState('')
   const [intention, setIntention] = useState(NO_INTENTION)
@@ -422,7 +422,8 @@ export function PrayerRequests({
   /** The live stream's language: requests are listed translated into it. */
   language: PrayerLanguage
 }) {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
+  const t = useWordedT()
   const queryClient = useQueryClient()
   const { user, guest, hasIdentity, displayName, signOut } = useAuth()
   const [dialogOpen, setDialogOpen] = useState(false)
