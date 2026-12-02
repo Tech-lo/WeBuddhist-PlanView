@@ -33,6 +33,8 @@ const fetchEventById = async (eventId: string): Promise<EventDetail> => {
 const sameLang = (a: string | undefined, b: string) =>
   (a ?? '').toLowerCase() === b.toLowerCase()
 
+/** The event's name and description in `language`, else English, else
+ * whatever the event has — a title has to render. */
 function pickMetadata(
   metadata: EventDetail['metadata'],
   language: string,
@@ -60,9 +62,17 @@ function byLanguage<T extends { language: string; display_order: number }>(
 const markdownClassName =
   'text-[#3D3D3A] leading-relaxed [&_p:not(:last-child)]:mb-4 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#ECECEC] [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:mb-4 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-[#fbfbfb] [&_pre]:p-3 [&_code]:rounded-sm [&_code]:bg-[#fbfbfb] [&_code]:px-1 [&_hr]:my-4 [&_img]:rounded-lg'
 
-function EventDescription({ text, fontClass }: { text: string; fontClass: string }) {
+function EventDescription({
+  text,
+  fontClass,
+  lang,
+}: {
+  text: string
+  fontClass: string
+  lang?: string
+}) {
   return (
-    <div className={`${markdownClassName} ${fontClass}`}>
+    <div lang={lang} className={`${markdownClassName} ${fontClass}`}>
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -213,17 +223,23 @@ const EventView = () => {
     refetchOnWindowFocus: false,
   })
 
-  const meta = data ? pickMetadata(data.metadata, language) : undefined
-  const fontClass = contentLanguageFontClass(language)
+  // The event's own content — title, description, prayer requests — follows
+  // the stream the viewer is watching; with no stream, the page language.
+  const streamLanguages = videoLanguages(data?.youtube)
+  const contentLanguage = streamLanguages.length
+    ? resolveVideoLanguage(streamLanguages, videoLanguage)
+    : language
+  const prayerLanguage = toPrayerLanguage(contentLanguage)
+
+  const meta = data ? pickMetadata(data.metadata, contentLanguage) : undefined
+  // The font and the `lang` attribute follow the text that is actually shown:
+  // a Tibetan stream whose metadata exists only in English must not be set in
+  // the Tibetan face.
+  const metaLang = (meta?.language ?? contentLanguage).toLowerCase()
+  const fontClass = contentLanguageFontClass(metaLang)
   // `image_url` is a raw storage key, so only the presigned `image` set is usable.
   const imageSrc = getImageUrl(data?.image, 'original')
   const links = byLanguage(data?.links, language)
-  // Prayer requests follow the stream the viewer is watching; with no stream,
-  // the page language.
-  const streamLanguages = videoLanguages(data?.youtube)
-  const prayerLanguage = toPrayerLanguage(
-    streamLanguages.length ? resolveVideoLanguage(streamLanguages, videoLanguage) : language,
-  )
 
   const formatDate = (iso: string) => format(parseISO(iso), 'PPP', { locale: dateLocale })
   const dateRange = data
@@ -286,12 +302,19 @@ const EventView = () => {
               </div>
             )}
 
-            <h1 className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}>
+            <h1
+              lang={metaLang}
+              className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
+            >
               {meta?.name}
             </h1>
 
             {meta?.description && (
-              <EventDescription text={meta.description} fontClass={fontClass} />
+              <EventDescription
+                text={meta.description}
+                fontClass={fontClass}
+                lang={metaLang}
+              />
             )}
 
             {data.is_recurring && (
