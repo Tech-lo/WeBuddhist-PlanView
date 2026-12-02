@@ -5,15 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Calendar, Clock, ExternalLink, MapPin, Users } from 'lucide-react'
+import { Calendar, Clock, ExternalLink, Languages, MapPin, Users } from 'lucide-react'
 import api from '@/lib/api'
 import Header from '@/components/ui/molecules/header'
 import { Badge } from '@/components/ui/atom/badge'
 import { Button } from '@/components/ui/atom/button'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
+import LanguageSwitcher from '@/components/ui/molecules/LanguageSwitcher'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Content'
-import { LANG_QUERY_PARAM, parseAppLocale } from '@/i18n/locale-utils'
+import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
+import { nativeLanguageName } from '@/i18n/language-names'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { getImageUrl } from '@/types/image'
 import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event'
@@ -99,24 +101,20 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
 }
 
 /**
- * A language's name in its own script ("मराठी", "မြန်မာ"), so a viewer can
- * find their stream whatever the page language is. Falls back to the code.
+ * The stream language shown: the viewer's own pick, else a stream in the
+ * interface language, else English, else the first one the event has.
+ *
+ * `preferred` only seeds the initial choice. Once the viewer picks a stream
+ * language it stands on its own, and changing the interface language does
+ * not move them off it.
  */
-function nativeLanguageName(code: string): string {
-  try {
-    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code)
-    if (name && name.toLowerCase() !== code) {
-      return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
-    }
-  } catch {
-    // Not a valid BCP 47 tag.
-  }
-  return code.toUpperCase()
-}
-
-/** The stream language shown: the viewer's pick, else English, else the first. */
-function resolveVideoLanguage(languages: string[], selected: string | undefined) {
+function resolveVideoLanguage(
+  languages: string[],
+  selected: string | undefined,
+  preferred?: string,
+) {
   if (selected && languages.includes(selected)) return selected
+  if (preferred && languages.includes(preferred)) return preferred
   return languages.includes('en') ? 'en' : languages[0]
 }
 
@@ -130,17 +128,20 @@ function LiveVideo({
   videos,
   selectedLanguage,
   onLanguageChange,
+  uiLanguage,
 }: {
   videos: EventYoutube[]
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
+  /** Seeds the first stream pick only; the two stay independent after that. */
+  uiLanguage: string
 }) {
   const { t } = useTranslation()
 
   const languages = videoLanguages(videos)
   const [selectedVideoId, setSelectedVideoId] = useState<string>()
 
-  const language = resolveVideoLanguage(languages, selectedLanguage)
+  const language = resolveVideoLanguage(languages, selectedLanguage, uiLanguage)
   const languageVideos = videos
     .filter((v) => sameLang(v.language, language))
     .sort((a, b) => a.display_order - b.display_order)
@@ -211,7 +212,7 @@ const EventView = () => {
   const { t } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
   const [params] = useSearchParams()
-  const language = parseAppLocale(params.get(LANG_QUERY_PARAM)) ?? 'en'
+  const language = parseAppLanguage(params.get(LANG_QUERY_PARAM)) ?? 'en'
   const dateLocale = useDateLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
 
@@ -224,11 +225,9 @@ const EventView = () => {
   })
 
   // The event's own content — title, description, prayer requests — follows
-  // the stream the viewer is watching; with no stream, the page language.
-  const streamLanguages = videoLanguages(data?.youtube)
-  const contentLanguage = streamLanguages.length
-    ? resolveVideoLanguage(streamLanguages, videoLanguage)
-    : language
+  // the interface language the viewer chose, not the stream they are
+  // watching: someone reading the page in Tibetan can listen in English.
+  const contentLanguage = language
   const prayerLanguage = toPrayerLanguage(contentLanguage)
 
   const meta = data ? pickMetadata(data.metadata, contentLanguage) : undefined
@@ -256,6 +255,13 @@ const EventView = () => {
     <main className="max-w-[720px] lg:max-w-[1120px] mx-auto flex flex-col gap-4 pb-10">
       <Header />
 
+      {/* The interface language, chosen from every language the platform
+          serves. The stream language is its own control, under the video. */}
+      <div className="flex items-center justify-end gap-2 px-4">
+        <Languages className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        <LanguageSwitcher className="w-fit" />
+      </div>
+
       {isLoading && (
         <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
       )}
@@ -277,6 +283,7 @@ const EventView = () => {
               videos={data.youtube}
               selectedLanguage={videoLanguage}
               onLanguageChange={setVideoLanguage}
+              uiLanguage={language}
             />
           ) : imageSrc && (
             <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
