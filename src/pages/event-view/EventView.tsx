@@ -12,7 +12,8 @@ import Header from '@/components/ui/molecules/header'
 import { Badge } from '@/components/ui/atom/badge'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
-import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Content'
+import { track } from '@/lib/track'
+import EventLiveVideo from './EventLiveVideo'
 import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
 import { nativeLanguageName } from '@/i18n/language-names'
 import { useDateLocale } from '@/i18n/use-date-locale'
@@ -144,11 +145,13 @@ function labelledVideos(videos: EventYoutube[]) {
 }
 
 function LiveVideo({
+  eventId,
   videos,
   selectedLanguage,
   onLanguageChange,
   uiLanguage,
 }: {
+  eventId: string
   videos: EventYoutube[]
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
@@ -181,7 +184,13 @@ function LiveVideo({
 
   return (
     <div className="flex flex-col gap-3">
-      <VideoContent key={current.video.id} content={current.video.url} autoPlay />
+      <EventLiveVideo
+        key={current.video.id}
+        url={current.video.url}
+        eventId={eventId}
+        language={current.language}
+        autoPlay
+      />
 
       {/* One pill for every stream the event has, each labelled with its own
           language — the stream picker and the per-language picker are the
@@ -200,6 +209,13 @@ function LiveVideo({
                 type="button"
                 aria-pressed={on}
                 onClick={() => {
+                  if (lng !== current.language) {
+                    track('stream_language_change', {
+                      event_id: eventId,
+                      language: lng,
+                      previous_language: current.language,
+                    })
+                  }
                   setSelectedVideoId(video.id)
                   onLanguageChange(lng)
                 }}
@@ -370,6 +386,7 @@ const EventView = () => {
                 <div>
                   {data.youtube?.length ? (
                     <LiveVideo
+                      eventId={data.id}
                       videos={data.youtube}
                       selectedLanguage={videoLanguage}
                       onLanguageChange={handleVideoLanguageChange}
@@ -515,12 +532,17 @@ const EventView = () => {
           {data && (
             <EventBottomNav
               tab={tab}
-              onTabChange={setTab}
+              onTabChange={(next) => {
+                if (next !== tab) {
+                  track('event_tab_open', { event_id: data?.id, tab: next })
+                }
+                setTab(next)
+              }}
               avatarUrl={data.group_avatar_url}
               spaceName={data.group_name}
             />
           )}
-          {data && <EventShareButton title={meta?.name} />}
+          {data && <EventShareButton eventId={data.id} title={meta?.name} />}
         </RequestWordingProvider>
       </main>
     </>

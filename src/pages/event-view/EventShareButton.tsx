@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Share2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { pageShareUrl } from '@/lib/share-url'
+import { track } from '@/lib/track'
 
 /**
  * Put `text` on the clipboard, by whichever route this document is allowed.
@@ -75,7 +76,7 @@ async function copyText(text: string): Promise<boolean> {
  * frame-fixed button would be left behind at the bottom of the frame, out of
  * sight. The shell is `position: fixed`, so it is the containing block.
  */
-function EventShareButton({ title }: { title?: string }) {
+function EventShareButton({ eventId, title }: { eventId?: string; title?: string }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   /** The link, shown only when neither sharing nor copying was allowed. */
@@ -102,12 +103,37 @@ function EventShareButton({ title }: { title?: string }) {
     try {
       if (navigator.share) {
         await navigator.share(title ? { url, title } : { url })
+        track('event_share', { event_id: eventId, method: 'share_sheet' })
         return
       }
+<<<<<<< HEAD
+=======
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+        track('event_share', { event_id: eventId, method: 'copy_link' })
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      }
+>>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
     } catch (e) {
       // Dismissing the sheet is not a failure; anything else falls through to
       // the clipboard.
       if ((e as Error).name === 'AbortError') return
+<<<<<<< HEAD
+=======
+      // A share sheet that refused (permission, unsupported target): fall
+      // back to the clipboard so the tap still does something.
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url)
+          track('event_share', { event_id: eventId, method: 'copy_link' })
+          setCopied(true)
+          setTimeout(() => setCopied(false), 2000)
+        }
+      } catch {
+        /* nothing left to try */
+      }
+>>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
     }
 
     if (await copyText(url)) {
