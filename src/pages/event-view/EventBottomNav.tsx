@@ -23,7 +23,12 @@ export type EventTab = 'requests' | 'about' | 'posts'
  * active tab reads by weight and darkness, not hue. The hexes are written
  * out because Tailwind only emits classes it can see in the source.
  *
- * Hidden from `lg` up, where both panes are side by side and need no bar.
+ * It sits in the shell's own flow, not `position: fixed`: embedded in an
+ * iframe, fixed anchors to the iframe's box, so a bar fixed to the bottom of
+ * a content-height page lands below the fold of the host page. `EventView`
+ * bounds the shell and keeps this as its last row instead.
+ *
+ * Hidden from `lg` up, where all the panes are on screen and need no bar.
  */
 function EventBottomNav({
   tab,
@@ -56,7 +61,7 @@ function EventBottomNav({
     <nav
       aria-label="Event"
       className={cn(
-        'fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch',
+        'z-40 flex h-16 shrink-0 items-stretch',
         'border-t border-[#f0e4d2] bg-white/95 backdrop-blur',
         'shadow-[0_-4px_16px_rgba(16,37,68,0.06)] pb-[env(safe-area-inset-bottom)]',
         'lg:hidden',

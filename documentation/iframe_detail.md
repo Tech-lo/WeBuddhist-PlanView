@@ -64,4 +64,52 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
 
 ---
 
+## 📺 Embedding an Event
+
+An event page is a live stream with its requests beside it, so it is embedded a
+little differently from a plan.
+
+```html
+<iframe
+  src="https://plan.webuddhist.com/event/REPLACE_EVENT_ID?source=yourdomain.com&lang=en"
+  width="100%"
+  height="700"
+  style="border:1px solid #eee; border-radius:12px;"
+  allow="autoplay; encrypted-media; web-share; clipboard-write; picture-in-picture; fullscreen"
+  referrerpolicy="no-referrer-when-downgrade"
+  allowfullscreen
+></iframe>
+```
+
+### ⚠️ Give it a fixed height — do not resize it to its content
+
+The event view is a self-contained app: the video stays pinned at the top, the
+content scrolls inside the frame, and on a phone the tabs sit in a bar along the
+bottom of the frame. For that to work the frame needs a height of its own, the
+way an app has a screen.
+
+| Do                                                      | Don't                                                       |
+| ------------------------------------------------------- | ----------------------------------------------------------- |
+| `height="700"`, or `height: 85vh` in your own CSS       | Auto-resizing the frame to fit its content (iframe-resizer) |
+| `width="100%"` so it fits your column                   | A height taller than the visitor's screen                   |
+
+A frame taller than the screen pushes the bottom tab bar below the fold, and
+your visitors have to scroll your whole page to reach it. Anything from roughly
+600px to the height of the viewport works well; `85vh` is a good default.
+
+### Other attributes that matter here
+
+- **`allow="autoplay; encrypted-media"`** — the stream starts on its own, muted.
+  Without these the player waits for a tap.
+- **`allow="fullscreen"` and `allowfullscreen`** — lets a viewer open the stream
+  full screen.
+- **`referrerpolicy="no-referrer-when-downgrade"`** — the event page's share
+  button shares *your* page, not the bare frame. With this it can share the
+  exact URL; without it, only your site's root.
+- **`lang`** — (optional) opens the page in that language, e.g. `bo`, `zh`,
+  `hi`. A viewer who picks a stream in another language switches the page with
+  it.
+
+---
+
 Enjoy bringing seamless plan viewing to your users! 🚀

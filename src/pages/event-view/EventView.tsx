@@ -305,46 +305,72 @@ const EventView = () => {
       (data.timezone ? ` (${data.timezone})` : '')
 
   return (
-    <main className="max-w-[720px] lg:max-w-[1120px] mx-auto flex flex-col gap-4 pb-24 lg:pb-10">
-      <Header />
+    /**
+     * An app shell, not a page that grows: exactly the height it is given,
+     * with the content scrolling inside it.
+     *
+     * This view is made to be embedded, and inside an iframe `position:
+     * fixed` anchors to the iframe's own box, not the browser window — so a
+     * tab bar fixed to the bottom of a page as tall as its content sits at
+     * the bottom of that box, and the host page has to be scrolled all the
+     * way down to reach it. Bounding the shell to `100dvh` (the iframe's
+     * height, or the window's when the page stands alone) keeps the bar on
+     * screen and gives each pane its own scroll.
+     *
+     * It follows that the host should give the iframe a viewport-ish height
+     * rather than resize it to fit content: a 3000px-tall iframe makes a
+     * 3000px-tall shell and the bar is out of sight again.
+     */
+    <main className="max-w-[720px] lg:max-w-[1120px] mx-auto flex h-[100dvh] flex-col overflow-hidden">
+      <RequestWordingProvider
+        value={wordingForTradition(data?.group_tradition?.code)}
+      >
+        <Header />
 
-      {isLoading && (
-        <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
-      )}
+        {/* The one scrolling region: `min-h-0` so it yields to the bar below
+            instead of pushing it off the shell. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+          {isLoading && (
+            <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
+          )}
 
-      {error && (
-        <div className="px-4 py-8">
-          <ErrorState error={error as Error} />
-        </div>
-      )}
+          {error && (
+            <div className="px-4 py-8">
+              <ErrorState error={error as Error} />
+            </div>
+          )}
 
-      {data && (
-        <RequestWordingProvider
-          value={wordingForTradition(data.group_tradition?.code)}
-        >
-          {/* Desktop: details left, requests in a sticky sidebar on the right.
-              Mobile: one column, with the details and the requests as two
-              tabs behind the bottom bar — the live video stays above both, so
-              switching tabs never interrupts the stream. */}
-          <div className="px-4 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-            <section className="flex flex-col gap-6">
-              {/* The live video takes the top spot; the event image is the fallback. */}
-              {data.youtube?.length ? (
-                <LiveVideo
-                  videos={data.youtube}
-                  selectedLanguage={videoLanguage}
-                  onLanguageChange={handleVideoLanguageChange}
-                  uiLanguage={language}
-                />
-              ) : imageSrc && (
-                <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
-                  <img
-                    src={imageSrc}
-                    alt={meta?.name ?? ''}
-                    className="w-full h-full object-cover"
+          {data && (
+          /* Desktop: details left, requests in a sticky sidebar on the right.
+             Mobile: one column, the panes switched from the bottom bar. */
+          <div className="px-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+            {/* `contents` on a phone, so the video, the panes and the
+                requests are siblings in one column: that lets the video
+                stick to the top of the scroll region across all of them,
+                rather than only over its own column. */}
+            <section className="max-lg:contents lg:flex lg:flex-col lg:gap-6">
+              {/* The live video takes the top spot; the event image is the
+                  fallback. It stays put while a pane scrolls under it, so the
+                  stream is never out of sight — on a phone only, where the
+                  panes share its column. */}
+              <div className="max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-white max-lg:pt-1 max-lg:pb-2">
+                {data.youtube?.length ? (
+                  <LiveVideo
+                    videos={data.youtube}
+                    selectedLanguage={videoLanguage}
+                    onLanguageChange={handleVideoLanguageChange}
+                    uiLanguage={language}
                   />
-                </div>
-              )}
+                ) : imageSrc && (
+                  <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
+                    <img
+                      src={imageSrc}
+                      alt={meta?.name ?? ''}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+              </div>
 
               <div
                 className={cn(
@@ -470,12 +496,16 @@ const EventView = () => {
               <PrayerRequests eventId={data.id} language={prayerLanguage} />
             </aside>
           </div>
+          )}
+        </div>
 
+        {/* Outside the scroll region: in the shell's flow, so it sits at the
+            bottom of the shell whatever the content does. */}
+        {data && (
           <EventBottomNav tab={tab} onTabChange={setTab} showPosts={hasPosts} />
-          <EventShareButton title={meta?.name} />
-        </RequestWordingProvider>
-      )}
-
+        )}
+        {data && <EventShareButton title={meta?.name} />}
+      </RequestWordingProvider>
     </main>
   )
 }
