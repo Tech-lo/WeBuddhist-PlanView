@@ -12,7 +12,8 @@ import { Badge } from '@/components/ui/atom/badge'
 import { Button } from '@/components/ui/atom/button'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
-import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Content'
+import { track } from '@/lib/track'
+import EventLiveVideo from './EventLiveVideo'
 import { LANG_QUERY_PARAM, parseAppLocale } from '@/i18n/locale-utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { getImageUrl } from '@/types/image'
@@ -117,10 +118,12 @@ function toPrayerLanguage(language: string | undefined): PrayerLanguage {
 }
 
 function LiveVideo({
+  eventId,
   videos,
   selectedLanguage,
   onLanguageChange,
 }: {
+  eventId: string
   videos: EventYoutube[]
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
@@ -141,7 +144,12 @@ function LiveVideo({
 
   return (
     <div className="flex flex-col gap-3">
-      <VideoContent key={current.id} content={current.url} />
+      <EventLiveVideo
+        key={current.id}
+        url={current.url}
+        eventId={eventId}
+        language={language}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         {languages.length > 1 && (
@@ -156,6 +164,13 @@ function LiveVideo({
               variant={lng === language ? 'default' : 'outline'}
               aria-pressed={lng === language}
               onClick={() => {
+                if (lng !== language) {
+                  track('stream_language_change', {
+                    event_id: eventId,
+                    language: lng,
+                    previous_language: language,
+                  })
+                }
                 onLanguageChange(lng)
                 setSelectedVideoId(undefined)
               }}
@@ -171,6 +186,9 @@ function LiveVideo({
           href="https://webuddhist.com"
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() =>
+            track('continue_on_webuddhist_click', { event_id: eventId, language })
+          }
           className="ml-auto text-sm font-medium text-[#3D3D3A] underline-offset-4 hover:underline shrink-0"
         >
           {t('common.continueOnWeBuddhist')}
@@ -258,6 +276,7 @@ const EventView = () => {
           {/* The live video takes the top spot; the event image is the fallback. */}
           {data.youtube?.length ? (
             <LiveVideo
+              eventId={data.id}
               videos={data.youtube}
               selectedLanguage={videoLanguage}
               onLanguageChange={setVideoLanguage}
