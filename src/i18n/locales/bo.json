@@ -107,9 +107,20 @@
     "tabs": {
       "requests": "སྨོན་འདུན།",
       "requests_paritta": "པ་རིཏྟ།",
-      "about": "སྐོར།",
-      "posts": "འགྲེམས་སྟོན།",
-      "getApp": "ཕབ་ལེན།"
+      "live": "ཐད་གཏོང་།",
+      "inApp": "App ནང་།"
+    },
+    "inApp": {
+      "title": "WeBuddhist སྟེང་གི་ས་ཁོངས་འདིར་ཞུགས།",
+      "titleNamed": "WeBuddhist སྟེང་གི་ {{name}} ས་ཁོངས་ལ་ཞུགས།",
+      "subtitle": "ཁ་པར་བརྒྱུད་མཛད་སྒོ་དང་མཉམ་དུ་གནས།",
+      "featureStream": "རང་གི་སྐད་ཡིག་ཐོག་ཐད་གཏོང་།",
+      "featureRequests": "སྨོན་འདུན་དང་གསལ་བསྒྲགས།",
+      "featureRequests_paritta": "པ་རིཏྟ་དང་གསལ་བསྒྲགས།",
+      "featureTexts": "ཉིན་རེའི་འདོན་ཡིག་དང་དྲན་སྐུལ།",
+      "join": "ས་ཁོངས་ལ་ཞུགས།",
+      "joinNamed": "{{name}} ས་ཁོངས་ལ་ཞུགས།",
+      "noApp": "ད་དུང་ WeBuddhist App མེད་དམ།"
     }
   },
   "prayerRequests": {
@@ -134,8 +145,7 @@
     "accomplished": "གྲུབ་ཟིན།",
     "composerPlaceholder": "སྨོན་འདུན་ཞིག་འབྲི།…",
     "composerPlaceholder_paritta": "པ་རིཏྟ་ཞིག་འབྲི།…",
-    "intention": "དམིགས་ཡུལ།",
-    "noIntention": "དམིགས་ཡུལ་མེད།",
+    "chooseIntention": "དམིགས་ཡུལ་ཞིག་འདེམས།",
     "submit": "འགོད།",
     "pray": "སྨོན་ལམ་འདེབས།",
     "pray_paritta": "པ་རིཏྟ་འདོན།",

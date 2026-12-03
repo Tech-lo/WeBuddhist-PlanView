@@ -505,23 +505,13 @@ function PostItem({
   )
 }
 
-/**
- * The posts of the space (group) the event belongs to, newest first.
- *
- * `onLoaded` reports whether there turned out to be anything to show, so a
- * caller that gives the posts a tab of their own can leave that tab out for a
- * space with no posts — or a private one, where the fetch 404s. It fires once
- * the query settles, which needs this mounted: a caller that hides the pane
- * should hide it with CSS, not unmount it.
- */
+/** The posts of the space (group) the event belongs to, newest first. */
 export function SpacePosts({
   groupId,
   groupName,
-  onLoaded,
 }: {
   groupId: string
   groupName?: string | null
-  onLoaded?: (hasPosts: boolean) => void
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -563,20 +553,6 @@ export function SpacePosts({
     })
 
   const posts = data?.pages.flatMap((page) => page.posts) ?? []
-
-  // Held in a ref so a caller passing a fresh closure each render cannot turn
-  // this into a loop. Kept current in an effect of its own, which runs before
-  // the one below reads it.
-  const notify = useRef(onLoaded)
-  useEffect(() => {
-    notify.current = onLoaded
-  }, [onLoaded])
-
-  const hasPosts = !error && posts.length > 0
-  const settled = !!data || !!error
-  useEffect(() => {
-    if (settled) notify.current?.(hasPosts)
-  }, [settled, hasPosts])
 
   // A private space (404) or a space with no posts: leave the section out.
   if (error || (data && posts.length === 0)) return null

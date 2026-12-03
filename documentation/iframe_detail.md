@@ -71,31 +71,36 @@ little differently from a plan.
 
 ```html
 <iframe
-  src="https://plan.webuddhist.com/event/REPLACE_EVENT_ID?source=yourdomain.com&lang=en"
+  src="https://practice.webuddhist.com/event/REPLACE_EVENT_ID?source=yourdomain.com&lang=en"
   width="100%"
-  height="700"
-  style="border:1px solid #eee; border-radius:12px;"
+  style="display:block; width:100%; height:100vh; max-height:1040px; border:0;"
   allow="autoplay; encrypted-media; web-share; clipboard-write; picture-in-picture; fullscreen"
   referrerpolicy="no-referrer-when-downgrade"
   allowfullscreen
 ></iframe>
 ```
 
-### ⚠️ Give it a fixed height — do not resize it to its content
+### ⚠️ The frame must not be taller than the visitor's screen
 
 The event view is a self-contained app: the video stays pinned at the top, the
 content scrolls inside the frame, and on a phone the tabs sit in a bar along the
-bottom of the frame. For that to work the frame needs a height of its own, the
-way an app has a screen.
+bottom of the frame. The frame is its screen — so the frame has to fit on the
+real screen.
 
-| Do                                                      | Don't                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------- |
-| `height="700"`, or `height: 85vh` in your own CSS       | Auto-resizing the frame to fit its content (iframe-resizer) |
-| `width="100%"` so it fits your column                   | A height taller than the visitor's screen                   |
+`height: 100vh` does that: one screenful, whatever device it is. The
+`max-height` then keeps it from becoming absurdly tall on a big monitor.
 
-A frame taller than the screen pushes the bottom tab bar below the fold, and
-your visitors have to scroll your whole page to reach it. Anything from roughly
-600px to the height of the viewport works well; `85vh` is a good default.
+| Do                                                   | Don't                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------ |
+| `height: 100vh; max-height: 1040px`                  | A flat `height: 1040px` — three screenfuls on a phone        |
+| `width: 100%` so it fits your column                 | Auto-resizing the frame to its content (iframe-resizer)      |
+
+**What goes wrong otherwise.** A flat `height: 1040px` on a phone with an 800px
+screen makes the app 1040px tall inside a window only 800px of which can be
+seen. The tab bar is at the app's bottom edge — 240px below the bottom of the
+screen — so a visitor has to scroll your page past the whole embed before the
+tabs come into view, and the paritta, about and posts panes look unreachable.
+The content is cut off the same way.
 
 ### Other attributes that matter here
 

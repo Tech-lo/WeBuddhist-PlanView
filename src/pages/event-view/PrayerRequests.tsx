@@ -7,13 +7,7 @@ import { isAxiosError } from 'axios'
 import { CheckCircle2, HandHeart, LogOut } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/atom/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/atom/select'
+import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { useAuth } from '@/auth/AuthContext'
 import { loadGuestIdentity } from '@/auth/identity'
@@ -382,24 +376,59 @@ function Composer({
         aria-label={t('prayerRequests.composerPlaceholder')}
         className="w-full resize-none rounded-md border border-[#ECECEC] p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
+      {intentionOptions.length > 0 && (
+        /* The intentions as their own colours, named underneath: the colour
+           is what the request is marked with once posted, so choosing one
+           should show it, not a word in a list. Choosing the one already
+           chosen clears it, which is what the old "no intention" entry did. */
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-1 text-sm font-medium text-[#222222]">
+            {t('prayerRequests.chooseIntention')}
+          </legend>
+          <div
+            role="radiogroup"
+            aria-label={t('prayerRequests.chooseIntention')}
+            className="flex flex-wrap gap-x-3 gap-y-2"
+          >
+            {[...intentionOptions]
+              .sort((a, b) => a.display_order - b.display_order)
+              .map((option) => {
+                const on = intention === option.slug
+                return (
+                  <button
+                    key={option.slug}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    title={option.description || option.label}
+                    onClick={() => setIntention(on ? NO_INTENTION : option.slug)}
+                    className="flex w-[4.5rem] flex-col items-center gap-1"
+                  >
+                    <span
+                      // A hairline border so a pale intention still reads as
+                      // a disc on white.
+                      className={cn(
+                        'size-9 rounded-full border border-black/10 ring-2 ring-offset-2 transition',
+                        on ? 'ring-[#222222]' : 'ring-transparent',
+                      )}
+                      style={{ backgroundColor: option.color }}
+                    />
+                    <span
+                      className={cn(
+                        'w-full text-center text-[11px] leading-tight',
+                        on ? 'font-semibold text-[#222222]' : 'text-[#6b6560]',
+                      )}
+                    >
+                      {option.label}
+                    </span>
+                  </button>
+                )
+              })}
+          </div>
+        </fieldset>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
-        {intentionOptions.length > 0 && (
-          <Select value={intention} onValueChange={setIntention}>
-            <SelectTrigger className="h-8 min-w-[140px] text-xs">
-              <SelectValue placeholder={t('prayerRequests.intention')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_INTENTION}>{t('prayerRequests.noIntention')}</SelectItem>
-              {[...intentionOptions]
-                .sort((a, b) => a.display_order - b.display_order)
-                .map((option) => (
-                  <SelectItem key={option.slug} value={option.slug}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        )}
         <span className="ml-auto text-xs text-muted-foreground">
           {body.length}/{BODY_MAX_LENGTH}
         </span>

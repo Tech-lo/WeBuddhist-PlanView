@@ -1,16 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Calendar, Clock, ExternalLink, Languages, MapPin, Users } from 'lucide-react'
+import { Calendar, Clock, ExternalLink, Globe, MapPin, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import Header from '@/components/ui/molecules/header'
 import { Badge } from '@/components/ui/atom/badge'
-import { Button } from '@/components/ui/atom/button'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Content'
@@ -24,7 +23,9 @@ import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
+import InAppPane from './InAppPane'
 import EventShareButton from './EventShareButton'
+import { useVisibleFrame } from './use-visible-frame'
 import { RequestWordingProvider, wordingForTradition } from './request-wording'
 
 // Fetched without `language`: passing it makes the backend drop videos in
@@ -182,45 +183,50 @@ function LiveVideo({
     <div className="flex flex-col gap-3">
       <VideoContent key={current.video.id} content={current.video.url} autoPlay />
 
-      {/* One row for every stream the event has, each labelled with its own
+      {/* One pill for every stream the event has, each labelled with its own
           language — the stream picker and the per-language picker are the
-          same control. The icon stands in for the word "language", which
-          nobody has to be able to read. */}
+          same control. A globe leads the row in place of the word
+          "language", which nobody should have to be able to read. */}
       <div className="flex flex-wrap items-center gap-2">
-        <Languages
-          className="h-4 w-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
+        <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
         <span className="sr-only">{t('eventView.videoLanguage')}</span>
 
         {entries.length > 1 ? (
-          entries.map(({ video, language: lng, index }) => (
-            <Button
-              key={video.id}
-              size="sm"
-              variant={video.id === current.video.id ? 'default' : 'outline'}
-              aria-pressed={video.id === current.video.id}
-              onClick={() => {
-                setSelectedVideoId(video.id)
-                onLanguageChange(lng)
-              }}
-            >
-              <span lang={lng} className={contentLanguageFontClass(lng)}>
-                {nativeLanguageName(lng)}
-              </span>
-              {(perLanguage.get(lng) ?? 0) > 1 && (
-                <span className="opacity-70">
-                  {video.label || t('eventView.videoFallback', { index })}
+          entries.map(({ video, language: lng, index }) => {
+            const on = video.id === current.video.id
+            return (
+              <button
+                key={video.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setSelectedVideoId(video.id)
+                  onLanguageChange(lng)
+                }}
+                className={cn(
+                  'flex h-9 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
+                  on
+                    ? 'bg-[#1a1a1a] font-semibold text-white'
+                    : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
+                )}
+              >
+                <span lang={lng} className={contentLanguageFontClass(lng)}>
+                  {nativeLanguageName(lng)}
                 </span>
-              )}
-            </Button>
-          ))
+                {(perLanguage.get(lng) ?? 0) > 1 && (
+                  <span className="opacity-70">
+                    {video.label || t('eventView.videoFallback', { index })}
+                  </span>
+                )}
+              </button>
+            )
+          })
         ) : (
           // Nothing to choose between, but the one stream still says which
           // language it is in.
           <span
             lang={current.language}
-            className={`text-sm text-muted-foreground ${contentLanguageFontClass(current.language)}`}
+            className={`text-sm text-[#6b6560] ${contentLanguageFontClass(current.language)}`}
           >
             {nativeLanguageName(current.language)}
           </span>
@@ -239,19 +245,15 @@ const EventView = () => {
   const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
   // Narrow screens show one pane at a time, switched from the bottom bar;
-  // from `lg` up they are all on screen and this is ignored. The page opens
-  // on the requests, under the video.
-  const [tab, setTab] = useState<EventTab>('requests')
-  // The space's posts only get a tab once there are some to read: an empty
-  // tab, or one for a private space whose posts 404, is a dead end.
-  const [hasPosts, setHasPosts] = useState(false)
+  // from `lg` up they are all on screen and this is ignored. It opens on the
+  // stream: the video lives in that pane and nowhere else, so opening
+  // anywhere else would be arriving at a live ceremony with no ceremony.
+  const [tab, setTab] = useState<EventTab>('live')
 
-  const handlePostsLoaded = (posts: boolean) => {
-    setHasPosts(posts)
-    // A refetch (signing in, say) can empty posts that were there. Leaving
-    // the viewer on a tab the bar no longer offers would show them nothing.
-    if (!posts) setTab((current) => (current === 'posts' ? 'requests' : current))
-  }
+  // Pinned to the whole frame and never moved, so it measures the frame
+  // rather than the shell that follows the measurement.
+  const frameRef = useRef<HTMLDivElement>(null)
+  const visible = useVisibleFrame(frameRef)
 
   /**
    * Picking a stream language switches the whole page into it, so the viewer
@@ -305,208 +307,223 @@ const EventView = () => {
       (data.timezone ? ` (${data.timezone})` : '')
 
   return (
-    /**
-     * An app shell, not a page that grows: exactly the height it is given,
-     * with the content scrolling inside it.
-     *
-     * This view is made to be embedded, and inside an iframe `position:
-     * fixed` anchors to the iframe's own box, not the browser window — so a
-     * tab bar fixed to the bottom of a page as tall as its content sits at
-     * the bottom of that box, and the host page has to be scrolled all the
-     * way down to reach it. Bounding the shell to `100dvh` (the iframe's
-     * height, or the window's when the page stands alone) keeps the bar on
-     * screen and gives each pane its own scroll.
-     *
-     * It follows that the host should give the iframe a viewport-ish height
-     * rather than resize it to fit content: a 3000px-tall iframe makes a
-     * 3000px-tall shell and the bar is out of sight again.
-     */
-    <main className="max-w-[720px] lg:max-w-[1120px] mx-auto flex h-[100dvh] flex-col overflow-hidden">
-      <RequestWordingProvider
-        value={wordingForTradition(data?.group_tradition?.code)}
+    <>
+      {/* Measures where the viewer's screen falls inside the frame. Fixed to
+          the frame, never moved, invisible and untouchable. */}
+      <div
+        ref={frameRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10"
+      />
+
+      {/**
+       * An app shell, not a page that grows: exactly the height it is given,
+       * with the content scrolling inside it, so the tab bar is its bottom
+       * row rather than something pinned to a page of unknown length.
+       *
+       * `100dvh` is that height — the frame's, embedded, or the window's
+       * standing alone. Where the host gives the frame a flat height taller
+       * than the screen, though, `100dvh` is taller than the screen too, and
+       * the bottom row is below the fold with no way to scroll to it: the
+       * host page scrolls, not this one. `useVisibleFrame` reports which
+       * slice of the frame is really on screen, and the shell takes exactly
+       * that, following it as the host scrolls. The frame's own box clips the
+       * result, so the app slides away with the frame at either end.
+       */}
+      <main
+        style={visible ? { top: visible.top, height: visible.height } : undefined}
+        className="fixed inset-x-0 top-0 max-w-[720px] lg:max-w-[1120px] mx-auto flex h-[100dvh] flex-col overflow-hidden bg-background"
       >
-        <Header />
+        <RequestWordingProvider
+          value={wordingForTradition(data?.group_tradition?.code)}
+        >
+          <Header />
 
-        {/* The one scrolling region: `min-h-0` so it yields to the bar below
-            instead of pushing it off the shell. */}
-        <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-          {isLoading && (
-            <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
-          )}
+          {/* The one scrolling region: `min-h-0` so it yields to the bar below
+              instead of pushing it off the shell. */}
+          <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+            {isLoading && (
+              <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
+            )}
 
-          {error && (
-            <div className="px-4 py-8">
-              <ErrorState error={error as Error} />
-            </div>
-          )}
-
-          {data && (
-          /* Desktop: details left, requests in a sticky sidebar on the right.
-             Mobile: one column, the panes switched from the bottom bar. */
-          <div className="px-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-            {/* `contents` on a phone, so the video, the panes and the
-                requests are siblings in one column: that lets the video
-                stick to the top of the scroll region across all of them,
-                rather than only over its own column. */}
-            <section className="max-lg:contents lg:flex lg:flex-col lg:gap-6">
-              {/* The live video takes the top spot; the event image is the
-                  fallback. It stays put while a pane scrolls under it, so the
-                  stream is never out of sight — on a phone only, where the
-                  panes share its column. */}
-              <div className="max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-white max-lg:pt-1 max-lg:pb-2">
-                {data.youtube?.length ? (
-                  <LiveVideo
-                    videos={data.youtube}
-                    selectedLanguage={videoLanguage}
-                    onLanguageChange={handleVideoLanguageChange}
-                    uiLanguage={language}
-                  />
-                ) : imageSrc && (
-                  <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
-                    <img
-                      src={imageSrc}
-                      alt={meta?.name ?? ''}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
+            {error && (
+              <div className="px-4 py-8">
+                <ErrorState error={error as Error} />
               </div>
+            )}
 
-              <div
+            {data && (
+            /* Desktop: details left, requests in a sticky sidebar on the right.
+               Mobile: one column, the panes switched from the bottom bar. */
+            <div className="px-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+              {/* The stream pane: the video and everything about the event.
+                  On a phone it is one of the three tabs; from `lg` up it is
+                  simply the left column. */}
+              <section
                 className={cn(
                   'flex flex-col gap-6',
-                  tab !== 'about' && 'max-lg:hidden',
+                  tab !== 'live' && 'max-lg:hidden',
                 )}
               >
-                <div className="flex flex-col gap-3">
-                  {data.group_name && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      {data.group_avatar_url && (
-                        <img
-                          src={data.group_avatar_url}
-                          alt=""
-                          className="h-6 w-6 rounded-full object-cover"
-                        />
-                      )}
-                      <span>{data.group_name}</span>
-                    </div>
-                  )}
-
-                  <h1
-                    lang={metaLang}
-                    className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
-                  >
-                    {meta?.name}
-                  </h1>
-
-                  {meta?.description && (
-                    <EventDescription
-                      text={meta.description}
-                      fontClass={fontClass}
-                      lang={metaLang}
+                {/* The live video, which appears here and nowhere else; the
+                    event image is the fallback. */}
+                <div>
+                  {data.youtube?.length ? (
+                    <LiveVideo
+                      videos={data.youtube}
+                      selectedLanguage={videoLanguage}
+                      onLanguageChange={handleVideoLanguageChange}
+                      uiLanguage={language}
                     />
-                  )}
-
-                  {data.is_recurring && (
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="outline">{t('eventView.recurring')}</Badge>
+                  ) : imageSrc && (
+                    <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
+                      <img
+                        src={imageSrc}
+                        alt={meta?.name ?? ''}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                   )}
-
-                  <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
-                    <li className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <span>{dateRange}</span>
-                    </li>
-                    {timeRange && (
-                      <li className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                        <span>{timeRange}</span>
-                      </li>
-                    )}
-                    {data.location?.name && (
-                      <li className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        {data.location.latitude != null && data.location.longitude != null ? (
-                          <a
-                            href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline underline-offset-4"
-                          >
-                            {data.location.name}
-                          </a>
-                        ) : (
-                          <span>{data.location.name}</span>
-                        )}
-                      </li>
-                    )}
-                    {!!data.participant_count && (
-                      <li className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                        <span>
-                          {t('eventView.participants', { count: data.participant_count })}
-                        </span>
-                      </li>
-                    )}
-                  </ul>
                 </div>
 
-                {links.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    <h2 className="text-lg font-medium text-[#3D3D3A]">
-                      {t('eventView.links')}
-                    </h2>
-                    {links.map((link) => (
-                      <a
-                        key={link.id}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
-                      >
-                        <ExternalLink className="h-4 w-4 shrink-0" />
-                        {link.label ?? link.url}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
+                <div className="flex flex-col gap-6">
+                  <div className="flex flex-col gap-3">
+                    {data.group_name && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        {data.group_avatar_url && (
+                          <img
+                            src={data.group_avatar_url}
+                            alt=""
+                            className="h-6 w-6 rounded-full object-cover"
+                          />
+                        )}
+                        <span>{data.group_name}</span>
+                      </div>
+                    )}
 
-              {/* The space's own posts: their own tab on a phone, and below
-                  the event itself on a wide screen. Always mounted, so they
-                  can report whether the tab is worth showing. */}
-              <div className={cn(tab !== 'posts' && 'max-lg:hidden')}>
-                <SpacePosts
-                  groupId={data.group_id}
-                  groupName={data.group_name}
-                  onLoaded={handlePostsLoaded}
+                    <h1
+                      lang={metaLang}
+                      className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
+                    >
+                      {meta?.name}
+                    </h1>
+
+                    {meta?.description && (
+                      <EventDescription
+                        text={meta.description}
+                        fontClass={fontClass}
+                        lang={metaLang}
+                      />
+                    )}
+
+                    {data.is_recurring && (
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant="outline">{t('eventView.recurring')}</Badge>
+                      </div>
+                    )}
+
+                    <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
+                      <li className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span>{dateRange}</span>
+                      </li>
+                      {timeRange && (
+                        <li className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          <span>{timeRange}</span>
+                        </li>
+                      )}
+                      {data.location?.name && (
+                        <li className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-muted-foreground" />
+                          {data.location.latitude != null && data.location.longitude != null ? (
+                            <a
+                              href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline underline-offset-4"
+                            >
+                              {data.location.name}
+                            </a>
+                          ) : (
+                            <span>{data.location.name}</span>
+                          )}
+                        </li>
+                      )}
+                      {!!data.participant_count && (
+                        <li className="flex items-center gap-2">
+                          <Users className="h-4 w-4 text-muted-foreground" />
+                          <span>
+                            {t('eventView.participants', { count: data.participant_count })}
+                          </span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+
+                  {links.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <h2 className="text-lg font-medium text-[#3D3D3A]">
+                        {t('eventView.links')}
+                      </h2>
+                      {links.map((link) => (
+                        <a
+                          key={link.id}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
+                        >
+                          <ExternalLink className="h-4 w-4 shrink-0" />
+                          {link.label ?? link.url}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* The space's own posts, under the event itself. */}
+                <SpacePosts groupId={data.group_id} groupName={data.group_name} />
+              </section>
+
+              {/* Prayer or paritta requests, whichever the space's tradition
+                  asks for. */}
+              <aside
+                className={cn(
+                  'lg:sticky lg:top-6',
+                  tab !== 'paritta' && 'max-lg:hidden',
+                )}
+              >
+                <PrayerRequests eventId={data.id} language={prayerLanguage} />
+              </aside>
+
+              {/* The way into the app: a pane on a phone, and nothing at all
+                  on a wide screen, where this page is not the only way in. */}
+              <div className={cn('lg:hidden', tab !== 'app' && 'max-lg:hidden')}>
+                <InAppPane
+                  eventId={data.id}
+                  spaceName={data.group_name}
+                  avatarUrl={data.group_avatar_url}
                 />
               </div>
-            </section>
-
-            {/* Prayer or paritta requests, whichever the space's tradition
-                asks for. */}
-            <aside
-              className={cn(
-                'lg:sticky lg:top-6',
-                tab !== 'requests' && 'max-lg:hidden',
-              )}
-            >
-              <PrayerRequests eventId={data.id} language={prayerLanguage} />
-            </aside>
+            </div>
+            )}
           </div>
-          )}
-        </div>
 
-        {/* Outside the scroll region: in the shell's flow, so it sits at the
-            bottom of the shell whatever the content does. */}
-        {data && (
-          <EventBottomNav tab={tab} onTabChange={setTab} showPosts={hasPosts} />
-        )}
-        {data && <EventShareButton title={meta?.name} />}
-      </RequestWordingProvider>
-    </main>
+          {/* Outside the scroll region: in the shell's flow, so it sits at the
+              bottom of the shell whatever the content does. */}
+          {data && (
+            <EventBottomNav
+              tab={tab}
+              onTabChange={setTab}
+              avatarUrl={data.group_avatar_url}
+              spaceName={data.group_name}
+            />
+          )}
+          {data && <EventShareButton title={meta?.name} />}
+        </RequestWordingProvider>
+      </main>
+    </>
   )
 }
 

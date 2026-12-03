@@ -1,119 +1,142 @@
 import { useTranslation } from 'react-i18next'
-import { Download, HandHeart, Info, Newspaper } from 'lucide-react'
+import { Smartphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { APP_OPEN_URL } from '@/lib/app-store'
 import { useWordedT } from './request-wording'
 
-export type EventTab = 'requests' | 'about' | 'posts'
+export type EventTab = 'paritta' | 'live' | 'app'
 
 /**
- * The mobile tab bar: the event's requests, what it is about, and the space's
- * posts are each a pane on a narrow screen, switched from a bar fixed to the
- * bottom of the viewport. Requests lead, being what someone who came to join
- * in is here to do. Posts appear only when the space has some (`showPosts`).
- * The last slot is not a pane but a way out to the app:
- * `webuddhist.com/open` opens it when it is installed and picks the store
- * otherwise.
- *
- * Styled after the WeBuddhist web app's own phone tab bar (`AppBottomNav` in
- * WeBuddhist), so an embedded event page reads as part of the same product.
- * Its palette, by the names that app gives them: Ink `#222222` for the pane
- * you are on, Faded Grey `#6b6560` for the other, a Rice Paper border
- * `#f0e4d2` over a near-opaque ground. No accent colour of its own — the
- * active tab reads by weight and darkness, not hue. The hexes are written
- * out because Tailwind only emits classes it can see in the source.
- *
- * It sits in the shell's own flow, not `position: fixed`: embedded in an
- * iframe, fixed anchors to the iframe's box, so a bar fixed to the bottom of
- * a content-height page lands below the fold of the host page. `EventView`
- * bounds the shell and keeps this as its last row instead.
- *
- * Hidden from `lg` up, where all the panes are on screen and need no bar.
+ * Añjali — palms together. Lucide has no such icon, and this bar asks for the
+ * gesture the requests are made with, so it is drawn here: two mirrored palms
+ * meeting on the centre line, fingertips up.
  */
+function AnjaliIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 3.5c-1.6 2-2.7 4-3.3 6.1-.5 1.8-.6 3.3-.4 4.7.1.9.4 1.7.8 2.4l2.9 3.8" />
+      <path d="M12 3.5c1.6 2 2.7 4 3.3 6.1.5 1.8.6 3.3.4 4.7-.1.9-.4 1.7-.8 2.4l-2.9 3.8" />
+      <path d="M8.1 14.3 6 16.4c-.5.5-.6 1.3-.2 1.9l1.8 2.4M15.9 14.3l2.1 2.1c.5.5.6 1.3.2 1.9l-1.8 2.4" />
+    </svg>
+  )
+}
+
+/**
+ * The bar along the foot of the page: the requests, the stream, and the way
+ * into the app. The stream sits in the middle on a raised disc carrying the
+ * space's own mark, the way a live room is the thing you come back to.
+ *
+ * Taken from the ceremony design: a dark warm ground (`#362a26`), labels in a
+ * muted tan, the tab you are on in white under a pale indicator along the top
+ * edge. It sits in the shell's own flow, not `position: fixed` — embedded in
+ * an iframe, fixed anchors to the frame rather than the screen (`EventView`
+ * bounds the shell and keeps this as its last row).
+ *
+ * Hidden from `lg` up, where every pane is on screen at once.
+ */
+/** The pale bar along the top edge of the tab you are on. */
+function Indicator({ on }: { on: boolean }) {
+  if (!on) return null
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-[#ffe5d6]"
+    />
+  )
+}
+
 function EventBottomNav({
   tab,
   onTabChange,
-  showPosts = false,
+  avatarUrl,
+  spaceName,
 }: {
   tab: EventTab
   onTabChange: (tab: EventTab) => void
-  showPosts?: boolean
+  avatarUrl?: string | null
+  spaceName?: string | null
 }) {
   const { t } = useTranslation()
   const wordedT = useWordedT()
 
   const itemClass = (active: boolean) =>
     cn(
-      'flex h-full flex-1 flex-col items-center justify-center px-1 transition-colors',
-      active ? 'text-[#222222]' : 'text-[#6b6560] hover:text-[#222222]',
+      'relative flex h-full flex-1 flex-col items-center justify-end gap-1 px-1 pb-2 pt-3',
+      'transition-colors',
+      active ? 'text-white' : 'text-[#b4a9a2] hover:text-white',
     )
 
-  // A tall line box: truncate clips to it, and Tibetan stacks vowels and
-  // subjoined letters well above and below the line, so a tight one cuts
-  // them off.
   const labelClass = (active: boolean) =>
     cn(
-      'w-full truncate text-center text-[11px] leading-[2]',
+      // A tall line box: Tibetan stacks vowels and subjoined letters well
+      // above and below the line, and a tight one clips them.
+      'w-full truncate text-center text-[11px] leading-[1.9]',
       active && 'font-semibold',
     )
 
   return (
     <nav
       aria-label="Event"
-      className={cn(
-        'z-40 flex h-16 shrink-0 items-stretch',
-        'border-t border-[#f0e4d2] bg-white/95 backdrop-blur',
-        'shadow-[0_-4px_16px_rgba(16,37,68,0.06)] pb-[env(safe-area-inset-bottom)]',
-        'lg:hidden',
-      )}
+      className="z-40 flex h-16 shrink-0 items-stretch bg-[#362a26] pb-[env(safe-area-inset-bottom)]"
     >
       <button
         type="button"
-        onClick={() => onTabChange('requests')}
-        aria-current={tab === 'requests' ? 'page' : undefined}
-        className={itemClass(tab === 'requests')}
+        onClick={() => onTabChange('paritta')}
+        aria-current={tab === 'paritta' ? 'page' : undefined}
+        className={itemClass(tab === 'paritta')}
       >
-        <HandHeart className="size-[22px]" />
-        <span className={labelClass(tab === 'requests')}>
+        <Indicator on={tab === 'paritta'} />
+        <AnjaliIcon className="size-[22px]" />
+        <span className={labelClass(tab === 'paritta')}>
           {wordedT('eventView.tabs.requests')}
         </span>
       </button>
 
       <button
         type="button"
-        onClick={() => onTabChange('about')}
-        aria-current={tab === 'about' ? 'page' : undefined}
-        className={itemClass(tab === 'about')}
+        onClick={() => onTabChange('live')}
+        aria-current={tab === 'live' ? 'page' : undefined}
+        className={itemClass(tab === 'live')}
       >
-        <Info className="size-[22px]" />
-        <span className={labelClass(tab === 'about')}>
-          {t('eventView.tabs.about')}
+        <Indicator on={tab === 'live'} />
+        {/* Raised clear of the bar, with a collar in the bar's own colour so
+            it reads as cut out of it rather than laid on top. */}
+        <span className="absolute -top-5 left-1/2 flex size-14 -translate-x-1/2 items-center justify-center overflow-hidden rounded-full bg-[#f34645] ring-[5px] ring-[#362a26]">
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={spaceName ?? ''}
+              className="size-full object-cover"
+            />
+          ) : (
+            <span className="size-5 rounded-full bg-white/90" aria-hidden="true" />
+          )}
+        </span>
+        <span className={labelClass(tab === 'live')}>
+          {t('eventView.tabs.live')}
         </span>
       </button>
 
-      {showPosts && (
-        <button
-          type="button"
-          onClick={() => onTabChange('posts')}
-          aria-current={tab === 'posts' ? 'page' : undefined}
-          className={itemClass(tab === 'posts')}
-        >
-          <Newspaper className="size-[22px]" />
-          <span className={labelClass(tab === 'posts')}>
-            {t('eventView.tabs.posts')}
-          </span>
-        </button>
-      )}
-
-      <a
-        href={APP_OPEN_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={itemClass(false)}
+      <button
+        type="button"
+        onClick={() => onTabChange('app')}
+        aria-current={tab === 'app' ? 'page' : undefined}
+        className={itemClass(tab === 'app')}
       >
-        <Download className="size-[22px]" />
-        <span className={labelClass(false)}>{t('eventView.tabs.getApp')}</span>
-      </a>
+        <Indicator on={tab === 'app'} />
+        <Smartphone className="size-[22px]" />
+        <span className={labelClass(tab === 'app')}>
+          {t('eventView.tabs.inApp')}
+        </span>
+      </button>
     </nav>
   )
 }

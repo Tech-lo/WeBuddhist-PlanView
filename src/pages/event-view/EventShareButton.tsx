@@ -15,6 +15,11 @@ import { pageShareUrl } from '@/lib/share-url'
  * On narrow screens it sits above the bottom tab bar instead of on top of it.
  * Palette as the WeBuddhist web app has it: Ink on white, a Rice Paper border
  * and the same tint on hover — no accent colour, the confirmation included.
+ *
+ * Positioned against the shell (`absolute`), not the frame (`fixed`): in an
+ * oversized embed the shell follows the part of the frame on screen, and a
+ * frame-fixed button would be left behind at the bottom of the frame, out of
+ * sight. The shell is `position: fixed`, so it is the containing block.
  */
 function EventShareButton({ title }: { title?: string }) {
   const { t } = useTranslation()
@@ -56,7 +61,7 @@ function EventShareButton({ title }: { title?: string }) {
       aria-label={t('eventView.share')}
       title={copied ? t('eventView.linkCopied') : t('eventView.share')}
       className={cn(
-        'fixed right-4 bottom-20 z-50 flex h-12 w-12 items-center justify-center',
+        'absolute right-4 bottom-20 z-50 flex h-12 w-12 items-center justify-center',
         'rounded-full border border-[#f0e4d2] bg-white text-[#222222]',
         'shadow-[0_4px_16px_rgba(16,37,68,0.12)]',
         'transition-colors hover:bg-[#fff4e3] active:translate-y-px',

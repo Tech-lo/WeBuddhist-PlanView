@@ -107,9 +107,20 @@
     "tabs": {
       "requests": "प्रार्थना",
       "requests_paritta": "परित्त",
-      "about": "परिचय",
-      "posts": "पोस्ट",
-      "getApp": "ऐप पाएँ"
+      "live": "लाइव",
+      "inApp": "ऐप में"
+    },
+    "inApp": {
+      "title": "WeBuddhist पर इस स्पेस से जुड़ें",
+      "titleNamed": "WeBuddhist पर {{name}} स्पेस से जुड़ें",
+      "subtitle": "अपने फ़ोन से कार्यक्रम के साथ रहें",
+      "featureStream": "आपकी भाषा में लाइव प्रसारण",
+      "featureRequests": "प्रार्थना अनुरोध और घोषणाएँ",
+      "featureRequests_paritta": "परित्त अनुरोध और घोषणाएँ",
+      "featureTexts": "रोज़ के पाठ और स्मरण",
+      "join": "स्पेस से जुड़ें",
+      "joinNamed": "{{name}} स्पेस से जुड़ें",
+      "noApp": "अभी तक WeBuddhist ऐप नहीं है?"
     }
   },
   "prayerRequests": {
@@ -134,8 +145,7 @@
     "accomplished": "पूर्ण",
     "composerPlaceholder": "प्रार्थना अनुरोध साझा करें…",
     "composerPlaceholder_paritta": "परित्त अनुरोध साझा करें…",
-    "intention": "संकल्प",
-    "noIntention": "कोई संकल्प नहीं",
+    "chooseIntention": "एक संकल्प चुनें",
     "submit": "पोस्ट करें",
     "pray": "प्रार्थना करें",
     "pray_paritta": "परित्त पाठ करें",

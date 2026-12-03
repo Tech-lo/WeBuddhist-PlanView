@@ -107,9 +107,20 @@
     "tabs": {
       "requests": "Prayers",
       "requests_paritta": "Paritta",
-      "about": "About",
-      "posts": "Posts",
-      "getApp": "Get the app"
+      "live": "Live",
+      "inApp": "In the app"
+    },
+    "inApp": {
+      "title": "Join this space on WeBuddhist",
+      "titleNamed": "Join the {{name}} space on WeBuddhist",
+      "subtitle": "Stay with the ceremony from your phone",
+      "featureStream": "Live stream in your language",
+      "featureRequests": "Prayer requests and announcements",
+      "featureRequests_paritta": "Paritta requests and announcements",
+      "featureTexts": "Daily chanting texts and reminders",
+      "join": "Join the space",
+      "joinNamed": "Join the {{name}} space",
+      "noApp": "Don't have the WeBuddhist app yet?"
     }
   },
   "prayerRequests": {
@@ -134,8 +145,7 @@
     "accomplished": "Accomplished",
     "composerPlaceholder": "Share a prayer request…",
     "composerPlaceholder_paritta": "Share a paritta request…",
-    "intention": "Intention",
-    "noIntention": "No intention",
+    "chooseIntention": "Choose an intention",
     "submit": "Post",
     "pray": "Pray",
     "pray_paritta": "Chant",
