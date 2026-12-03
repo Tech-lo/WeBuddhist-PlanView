@@ -248,10 +248,7 @@ function ChantSheet({
               onAddOwn={onClose}
             />
           ) : (
-            <ChantText
-              editionId={chant.textId}
-              progress={duration > 0 ? elapsed / duration : 0}
-            />
+            <ChantText editionId={chant.textId} />
           )}
         </div>
 
