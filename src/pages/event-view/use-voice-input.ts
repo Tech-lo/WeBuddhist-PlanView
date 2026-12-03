@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react'
 
 /**
+ * NOT MOUNTED. Kept, with its worker endpoint, for whenever dictation is
+ * wanted somewhere — it was built for the request composer and taken back
+ * out of it. The worker's `STT_ENABLED` defaults to false to match, so
+ * turning this on means rendering a button that calls it *and* enabling it
+ * there.
+ *
  * Hold to record, release to transcribe.
  *
  * The clip goes to the worker's Gemini transcription endpoint and comes back
