@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
+import { initializeAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
@@ -24,8 +24,20 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
+// send_page_view: false — FirebaseRouteAnalytics sends every page view, so
+// the automatic one counted each load twice.
+// cookie_flags — lets Analytics keep its cookie when the page is embedded in
+// another site (e.g. lbdfi.org/live), so returning visitors are not counted
+// as new ones.
 export const analytics =
-  typeof window !== "undefined" ? getAnalytics(app) : undefined;
+  typeof window !== "undefined"
+    ? initializeAnalytics(app, {
+        config: {
+          send_page_view: false,
+          cookie_flags: "SameSite=None;Secure",
+        },
+      })
+    : undefined;
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);

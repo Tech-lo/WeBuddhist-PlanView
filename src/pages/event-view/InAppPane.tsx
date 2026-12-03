@@ -3,6 +3,7 @@ import { Bell, HeartHandshake, Play } from 'lucide-react'
 import { AppleIcon, PlayStoreIcon } from '@/components/icons/icons'
 import { APP_STORE_URL, PLAY_STORE_URL, eventOpenUrl } from '@/lib/app-store'
 import { useWordedT } from './request-wording'
+import { track } from '@/lib/track'
 
 /**
  * The third tab: what the space is, and the way into it.
@@ -44,12 +45,14 @@ function InAppPane({
 
   const stores = [
     {
+      id: 'google_play',
       href: PLAY_STORE_URL,
       icon: <PlayStoreIcon className="h-6 w-6" />,
       lead: t('footer.getItOn'),
       name: t('footer.googlePlay'),
     },
     {
+      id: 'app_store',
       href: APP_STORE_URL,
       icon: <AppleIcon className="h-6 w-6" />,
       lead: t('footer.downloadOnThe'),
@@ -89,6 +92,7 @@ function InAppPane({
         href={eventOpenUrl(eventId)}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => track('open_in_app_click', { event_id: eventId ?? undefined })}
         className="flex h-12 w-full items-center justify-center rounded-xl bg-[#f34645] px-4 text-base font-semibold text-white transition-colors hover:bg-[#e03b3a] active:translate-y-px"
       >
         {join}
@@ -103,6 +107,9 @@ function InAppPane({
               href={store.href}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                track('app_store_click', { event_id: eventId ?? undefined, store: store.id })
+              }
               className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#f0e4d2] px-3 py-2 text-left transition-colors hover:bg-[#fff4e3]"
             >
               {store.icon}

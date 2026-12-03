@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Share2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { pageShareUrl } from '@/lib/share-url'
+import { track } from '@/lib/track'
 
 /**
  * A floating share control, bottom right.
@@ -21,7 +22,7 @@ import { pageShareUrl } from '@/lib/share-url'
  * frame-fixed button would be left behind at the bottom of the frame, out of
  * sight. The shell is `position: fixed`, so it is the containing block.
  */
-function EventShareButton({ title }: { title?: string }) {
+function EventShareButton({ eventId, title }: { eventId?: string; title?: string }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
 
@@ -30,10 +31,12 @@ function EventShareButton({ title }: { title?: string }) {
     try {
       if (navigator.share) {
         await navigator.share(title ? { url, title } : { url })
+        track('event_share', { event_id: eventId, method: 'share_sheet' })
         return
       }
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url)
+        track('event_share', { event_id: eventId, method: 'copy_link' })
         setCopied(true)
         setTimeout(() => setCopied(false), 2000)
       }
@@ -45,6 +48,7 @@ function EventShareButton({ title }: { title?: string }) {
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(url)
+          track('event_share', { event_id: eventId, method: 'copy_link' })
           setCopied(true)
           setTimeout(() => setCopied(false), 2000)
         }

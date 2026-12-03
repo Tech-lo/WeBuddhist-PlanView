@@ -6,6 +6,7 @@ import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
 import { CheckCircle2, HandHeart, LogOut } from 'lucide-react'
 import api from '@/lib/api'
+import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
 import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
@@ -331,7 +332,12 @@ function Composer({
       )
       return data
     },
-    onSuccess: (created) => {
+    onSuccess: (created, payload) => {
+      track('prayer_request_post', {
+        event_id: eventId,
+        has_intention: !!payload.intention,
+        signed_in: !!auth.currentUser,
+      })
       setBody('')
       setIntention(NO_INTENTION)
       onPosted(created)
@@ -514,6 +520,7 @@ export function PrayerRequests({
     },
     onMutate: () => setPrayError(undefined),
     onSuccess: (result) => {
+      track('prayer_bless', { event_id: eventId, signed_in: !!auth.currentUser })
       const states = new Map(result.prayers.map((p) => [p.message_id, p]))
       updateRequests((request) => {
         const state = states.get(request.id)
