@@ -104,6 +104,7 @@
     "videoFallback": "वीडियो {{index}}",
     "share": "साझा करें",
     "linkCopied": "लिंक कॉपी हो गया",
+    "copyLinkHint": "साझा करने के लिए यह लिंक कॉपी करें",
     "tabs": {
       "requests": "प्रार्थना",
       "requests_paritta": "परित्त",

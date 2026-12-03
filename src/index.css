@@ -63,6 +63,11 @@ html.tibetan-font * {
 
 @custom-variant dark (&:is(.dark *));
 
+/* The device's own setting. Separate from `dark` above, which is keyed to a
+   class this app never puts on the page: a component that should follow the
+   system regardless uses `os-dark:` instead. */
+@custom-variant os-dark (@media (prefers-color-scheme: dark));
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;

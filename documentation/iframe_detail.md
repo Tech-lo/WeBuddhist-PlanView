@@ -8,7 +8,7 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
 
 ```html
 <iframe
-  src="https://plan.webuddhist.com/b42c9270-8bc9-4a98-b375-924a948ab18e?date=2026-05-10&source=itcc.com"
+  src="https://practice.webuddhist.com/b42c9270-8bc9-4a98-b375-924a948ab18e?date=2026-05-10&source=itcc.com"
   width="100%"
   height="700"
   style="border:1px solid #eee; border-radius:12px;"
@@ -34,7 +34,7 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
 
 ```html
 <iframe
-  src="https://plan.webuddhist.com/REPLACE_PLAN_ID?source=yourdomain.com"
+  src="https://practice.webuddhist.com/REPLACE_PLAN_ID?source=yourdomain.com"
   width="800"
   height="600"
   style="border:1px solid #eee; border-radius:12px;"
@@ -54,7 +54,7 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
 
 - **Content Security Policy**  
   Ensure your website's CSP allows embedding from:  
-  `https://plan.webuddhist.com`
+  `https://practice.webuddhist.com`
 
 - **Responsive Sizing**  
   Use `width="100%"` for responsive layouts, or set fixed pixel values for precise widths.
@@ -71,14 +71,18 @@ little differently from a plan.
 
 ```html
 <iframe
-  src="https://practice.webuddhist.com/event/REPLACE_EVENT_ID?source=yourdomain.com&lang=en"
+  src="https://practice.webuddhist.com/event/REPLACE_EVENT_ID?source=yourdomain.com"
+  title="Live event"
   width="100%"
   style="display:block; width:100%; height:100vh; max-height:1040px; border:0;"
-  allow="autoplay; encrypted-media; web-share; clipboard-write; picture-in-picture; fullscreen"
+  allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share; clipboard-write"
   referrerpolicy="no-referrer-when-downgrade"
   allowfullscreen
 ></iframe>
 ```
+
+Every attribute above matters — the page loses a feature for each one left
+out. They are listed under "Other attributes" below.
 
 ### ⚠️ The frame must not be taller than the visitor's screen
 
@@ -104,16 +108,24 @@ The content is cut off the same way.
 
 ### Other attributes that matter here
 
-- **`allow="autoplay; encrypted-media"`** — the stream starts on its own, muted.
-  Without these the player waits for a tap.
-- **`allow="fullscreen"` and `allowfullscreen`** — lets a viewer open the stream
-  full screen.
-- **`referrerpolicy="no-referrer-when-downgrade"`** — the event page's share
-  button shares *your* page, not the bare frame. With this it can share the
-  exact URL; without it, only your site's root.
-- **`lang`** — (optional) opens the page in that language, e.g. `bo`, `zh`,
-  `hi`. A viewer who picks a stream in another language switches the page with
-  it.
+Each of these is a browser **permission policy**: a feature is refused inside a
+frame unless the page doing the embedding hands it over. Nothing the embedded
+page does can grant them to itself.
+
+| Attribute | What it is for | Left out |
+| --------- | -------------- | -------- |
+| `allow="autoplay; encrypted-media"` | The stream starts on its own, muted. | The player waits for a tap. |
+| `allow="fullscreen"` + `allowfullscreen` | The landscape/full-screen control on the video. | The control does nothing. |
+| `allow="web-share"` | The share button opens the phone's own share sheet. | It falls back to copying, then to showing the link to copy by hand. |
+| `allow="clipboard-write"` | That fallback copy. | An older copy path is tried, then the link is shown. |
+| `allow="picture-in-picture"` | Popping the stream out while scrolling. | No pop-out. |
+| `referrerpolicy="no-referrer-when-downgrade"` | The share button shares **your** page, not the bare frame — with this it can share the exact URL. | It can only offer your site's root. |
+
+### Optional query parameters
+
+- **`source`** — your root domain, as above.
+- **`lang`** — opens the page in that language, e.g. `bo`, `zh`, `hi`. A viewer
+  who picks a stream in another language switches the page with it.
 
 ---
 

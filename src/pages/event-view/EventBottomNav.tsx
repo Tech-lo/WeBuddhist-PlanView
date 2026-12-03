@@ -29,30 +29,37 @@ function AnjaliIcon({ className }: { className?: string }) {
   )
 }
 
-/**
- * The bar along the foot of the page: the requests, the stream, and the way
- * into the app. The stream sits in the middle on a raised disc carrying the
- * space's own mark, the way a live room is the thing you come back to.
- *
- * Taken from the ceremony design: a dark warm ground (`#362a26`), labels in a
- * muted tan, the tab you are on in white under a pale indicator along the top
- * edge. It sits in the shell's own flow, not `position: fixed` — embedded in
- * an iframe, fixed anchors to the frame rather than the screen (`EventView`
- * bounds the shell and keeps this as its last row).
- *
- * Hidden from `lg` up, where every pane is on screen at once.
- */
-/** The pale bar along the top edge of the tab you are on. */
+/** The bar along the top edge of the tab you are on. */
 function Indicator({ on }: { on: boolean }) {
   if (!on) return null
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-[#ffe5d6]"
+      className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-[#222222] os-dark:bg-[#ffe5d6]"
     />
   )
 }
 
+/**
+ * The bar along the foot of the page: the requests, the stream, and the way
+ * into the app. The stream sits in the middle on a raised disc carrying the
+ * space's own mark, the way a live room is the thing you come back to.
+ *
+ * Taken from the ceremony design, and following the device's own light or
+ * dark setting (`os-dark:`, keyed to `prefers-color-scheme`; the app's `dark`
+ * class variant is never set on this page). In the dark it is the design's
+ * warm near-black `#362a26` with tan labels, the tab you are on in white
+ * under a pale `#ffe5d6` indicator. In the light that ground reads as a slab
+ * laid across the page, so it becomes WeBuddhist's own navbar tint `#fffaf2`
+ * over a Rice Paper border, with Ink for the tab you are on and Faded Grey
+ * for the rest.
+ *
+ * It sits in the shell's own flow, not `position: fixed` — embedded in an
+ * iframe, fixed anchors to the frame rather than the screen (`EventView`
+ * bounds the shell and keeps this as its last row).
+ *
+ * Hidden from `lg` up, where every pane is on screen at once.
+ */
 function EventBottomNav({
   tab,
   onTabChange,
@@ -71,7 +78,9 @@ function EventBottomNav({
     cn(
       'relative flex h-full flex-1 flex-col items-center justify-end gap-1 px-1 pb-2 pt-3',
       'transition-colors',
-      active ? 'text-white' : 'text-[#b4a9a2] hover:text-white',
+      active
+        ? 'text-[#222222] os-dark:text-white'
+        : 'text-[#6b6560] hover:text-[#222222] os-dark:text-[#b4a9a2] os-dark:hover:text-white',
     )
 
   const labelClass = (active: boolean) =>
@@ -85,7 +94,11 @@ function EventBottomNav({
   return (
     <nav
       aria-label="Event"
-      className="z-40 flex h-16 shrink-0 items-stretch bg-[#362a26] pb-[env(safe-area-inset-bottom)]"
+      className={cn(
+        'z-40 flex h-16 shrink-0 items-stretch pb-[env(safe-area-inset-bottom)]',
+        'border-t border-[#f0e4d2] bg-[#fffaf2]',
+        'os-dark:border-transparent os-dark:bg-[#362a26]',
+      )}
     >
       <button
         type="button"
@@ -109,7 +122,7 @@ function EventBottomNav({
         <Indicator on={tab === 'live'} />
         {/* Raised clear of the bar, with a collar in the bar's own colour so
             it reads as cut out of it rather than laid on top. */}
-        <span className="absolute -top-5 left-1/2 flex size-14 -translate-x-1/2 items-center justify-center overflow-hidden rounded-full bg-[#f34645] ring-[5px] ring-[#362a26]">
+        <span className="absolute -top-5 left-1/2 flex size-14 -translate-x-1/2 items-center justify-center overflow-hidden rounded-full bg-[#f34645] ring-[5px] ring-[#fffaf2] os-dark:ring-[#362a26]">
           {avatarUrl ? (
             <img
               src={avatarUrl}

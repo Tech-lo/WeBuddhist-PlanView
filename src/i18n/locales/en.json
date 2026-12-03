@@ -104,6 +104,7 @@
     "videoFallback": "Video {{index}}",
     "share": "Share",
     "linkCopied": "Link copied",
+    "copyLinkHint": "Copy this link to share",
     "tabs": {
       "requests": "Prayers",
       "requests_paritta": "Paritta",
