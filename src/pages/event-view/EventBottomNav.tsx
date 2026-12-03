@@ -10,7 +10,7 @@ export type EventTab = 'paritta' | 'live' | 'app'
  * gesture the requests are made with, so it is drawn here: two mirrored palms
  * meeting on the centre line, fingertips up.
  */
-function AnjaliIcon({ className }: { className?: string }) {
+export function AnjaliIcon({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"

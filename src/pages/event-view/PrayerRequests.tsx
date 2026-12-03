@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import type React from 'react'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { CheckCircle2, HandHeart, LogOut } from 'lucide-react'
+import { Check, CheckCircle2, HandHeart, LogOut } from 'lucide-react'
+import { AnjaliIcon } from './EventBottomNav'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
@@ -25,6 +27,7 @@ import type {
 import IdentityDialog from './IdentityDialog'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { useWordedT, type WordedT } from './request-wording'
+import { intentionGradient, intentionTextColor } from './intentions'
 
 type Origin = { x: number; y: number }
 
@@ -191,16 +194,63 @@ function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRe
   )
 }
 
+/**
+ * The request card: a button when it can be ticked for a chant, a plain
+ * container when it cannot. An event with no chant collection has nothing
+ * to chant with, so its cards must not announce themselves as controls.
+ */
+function Card({
+  selectable,
+  selected,
+  onSelect,
+  className,
+  style,
+  children,
+}: {
+  selectable: boolean
+  selected: boolean
+  onSelect: () => void
+  className: string
+  style?: React.CSSProperties
+  children: React.ReactNode
+}) {
+  if (!selectable) {
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={className}
+      style={style}
+    >
+      {children}
+    </button>
+  )
+}
+
 function PrayerRequestItem({
   eventId,
   request,
   onPray,
   praying,
+  selected,
+  onToggleSelected,
+  selectable,
 }: {
   eventId: string
   request: PrayerRequest
   onPray: (request: PrayerRequest, origin: Origin) => void
   praying: boolean
+  selected: boolean
+  onToggleSelected: (request: PrayerRequest) => void
+  /** The event has a chant collection, so requests can be ticked for one. */
+  selectable: boolean
 }) {
   const t = useWordedT()
   const dateLocale = useDateLocale()
@@ -210,94 +260,173 @@ function PrayerRequestItem({
   const canShowOriginal = !!request.is_translated && !!request.original_body
   const body = showOriginal && canShowOriginal ? request.original_body! : request.body
 
+  // sample.md 2: the card is one big toggle, but the joined hands and the
+  // "show original" link are their own taps and must not select through.
+  const stopToggle = (e: React.MouseEvent) => e.stopPropagation()
+
   return (
-    <li className="flex flex-col gap-2 border-b border-[#ECECEC] py-4 last:border-b-0">
-      <div className="flex items-center gap-2">
-        {request.sender_avatar_url ? (
-          <img
-            src={request.sender_avatar_url}
-            alt=""
-            className="h-7 w-7 shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground"
-          >
-            {initials(request.sender_name)}
-          </div>
+    <li>
+      {/* A button, not a div with onClick, so selection reaches the keyboard
+          and carries its own pressed state — but only where there is a
+          chant to select for. With no collection on the event the card is
+          not a control at all, so it must not announce itself as one. */}
+      <Card
+        selectable={selectable}
+        selected={selected}
+        onSelect={() => onToggleSelected(request)}
+        className={cn(
+          'flex w-full flex-col gap-2 rounded-2xl p-4 text-left transition-colors',
+          // sample.md 4: unselected cards stay white; the intention's colour
+          // is the on state, not the resting state.
+          selected ? 'border border-black/5' : 'border border-[#ECECEC] bg-white',
         )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-[#3D3D3A]">
-            {name}
-            {request.is_guest && (
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                {t('prayerRequests.guestBadge')}
+        style={selected ? { background: intentionGradient(request.intention?.slug) } : undefined}
+      >
+        <div className="flex items-center gap-2">
+          {request.sender_avatar_url ? (
+            <img
+              src={request.sender_avatar_url}
+              alt=""
+              className="h-7 w-7 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-[11px] font-medium text-[#6b6560]"
+            >
+              {initials(request.sender_name)}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-[#3D3D3A]">
+              {name}
+              {request.is_guest && (
+                <span className="ml-1 text-xs font-normal text-[#6b6560]">
+                  {t('prayerRequests.guestBadge')}
+                </span>
+              )}
+            </p>
+            {request.created_at && (
+              <p className="text-xs text-[#6b6560]">
+                {formatDistanceToNow(parseISO(request.created_at), {
+                  addSuffix: true,
+                  locale: dateLocale,
+                })}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {request.intention && (
+          <span
+            // Held on white rather than a wash of its own colour, which all
+            // but vanishes once the card behind it is tinted too.
+            className="w-fit rounded-full bg-white/70 px-2 py-0.5 text-xs font-medium"
+            style={{ color: intentionTextColor(request.intention.color) }}
+          >
+            {request.intention.label}
+          </span>
+        )}
+
+        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[#3D3D3A]">
+          {body}
+        </p>
+
+        {canShowOriginal && (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              stopToggle(e)
+              setShowOriginal((v) => !v)
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              e.preventDefault()
+              e.stopPropagation()
+              setShowOriginal((v) => !v)
+            }}
+            className="w-fit cursor-pointer text-xs text-[#6b6560] underline underline-offset-4 hover:text-[#3D3D3A]"
+          >
+            {showOriginal
+              ? t('prayerRequests.showTranslation')
+              : t('prayerRequests.translatedShowOriginal')}
+          </span>
+        )}
+
+        <div className="mt-1 flex items-center gap-3">
+          {/* sample.md 3: a small round checkbox, bottom left, border always
+              visible, no label. Presentational — the card itself is the
+              control, so this must not be a second focus stop. */}
+          {selectable && (
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors',
+                selected
+                  ? 'border-transparent bg-[#a9683f] text-white'
+                  : 'border-[#c9c4bf] bg-transparent text-transparent',
+              )}
+            >
+              <Check className="size-4" strokeWidth={3} />
+            </span>
+          )}
+
+          <span className="flex items-center gap-2 text-xs text-[#6b6560]">
+            <PrayingLabel eventId={eventId} request={request} />
+            {request.is_completed && (
+              <span className="flex items-center gap-1 text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {t('prayerRequests.accomplished')}
               </span>
             )}
-          </p>
-          {request.created_at && (
-            <p className="text-xs text-muted-foreground">
-              {formatDistanceToNow(parseISO(request.created_at), {
-                addSuffix: true,
-                locale: dateLocale,
-              })}
-            </p>
+          </span>
+
+          {/* sample.md 5 and 7: joined hands bottom right, icon only, no
+              emoji. Its own tap — it offers the short prayer and must not
+              change the selection. */}
+          {!request.is_completed && !request.is_mine && (
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label={
+                myCount > 0
+                  ? t('prayerRequests.prayedTimes', { count: myCount })
+                  : t('prayerRequests.pray')
+              }
+              aria-disabled={praying}
+              onClick={(e) => {
+                stopToggle(e)
+                if (praying) return
+                const box = e.currentTarget.getBoundingClientRect()
+                onPray(request, {
+                  x: box.left + box.width / 2,
+                  y: box.top + box.height / 2,
+                })
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                e.stopPropagation()
+                if (praying) return
+                const box = e.currentTarget.getBoundingClientRect()
+                onPray(request, {
+                  x: box.left + box.width / 2,
+                  y: box.top + box.height / 2,
+                })
+              }}
+              className={cn(
+                'ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors',
+                myCount > 0
+                  ? 'border-transparent bg-[#a9683f] text-white'
+                  : 'border-[#e8e6e3] bg-white/70 text-[#a9683f] hover:bg-white',
+              )}
+            >
+              <AnjaliIcon className="size-[18px]" />
+            </span>
           )}
         </div>
-      </div>
-
-      {request.intention && (
-        <span
-          className="w-fit rounded-full px-2 py-0.5 text-xs font-medium"
-          style={{
-            color: request.intention.color,
-            backgroundColor: `color-mix(in srgb, ${request.intention.color} 12%, transparent)`,
-          }}
-        >
-          {request.intention.label}
-        </span>
-      )}
-
-      <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[#3D3D3A]">
-        {body}
-      </p>
-
-      {canShowOriginal && (
-        <button
-          type="button"
-          onClick={() => setShowOriginal((v) => !v)}
-          className="w-fit text-xs text-muted-foreground underline underline-offset-4 hover:text-[#3D3D3A]"
-        >
-          {showOriginal ? t('prayerRequests.showTranslation') : t('prayerRequests.translatedShowOriginal')}
-        </button>
-      )}
-
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <PrayingLabel eventId={eventId} request={request} />
-        {request.is_completed ? (
-          <span className="flex items-center gap-1 text-emerald-700">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            {t('prayerRequests.accomplished')}
-          </span>
-        ) : request.is_mine ? null : (
-          <Button
-            size="sm"
-            variant={myCount > 0 ? 'secondary' : 'outline'}
-            className="ml-auto h-7"
-            disabled={praying}
-            onClick={(e) => {
-              const box = e.currentTarget.getBoundingClientRect()
-              onPray(request, { x: box.left + box.width / 2, y: box.top + box.height / 2 })
-            }}
-          >
-            <HandHeart className="h-3.5 w-3.5" />
-            {myCount > 0
-              ? t('prayerRequests.prayedTimes', { count: myCount })
-              : t('prayerRequests.pray')}
-          </Button>
-        )}
-      </div>
+      </Card>
     </li>
   )
 }
@@ -427,8 +556,15 @@ function Composer({
                       // Two lines if a name needs them: a column is narrow
                       // at five across, and clipping "Safe birth" would hide
                       // which intention it is.
+                      //
+                      // Lowercased for display only, so the row reads as a
+                      // quiet set of words under the discs rather than five
+                      // capitalised nouns. The catalog keeps its own casing
+                      // ("Peace", "Healing"), which the app and Studio still
+                      // show; caseless scripts (Tibetan, Chinese) are
+                      // untouched by `lowercase`.
                       className={cn(
-                        'w-full text-center text-[10px] leading-tight break-words hyphens-auto',
+                        'w-full text-center text-[10px] leading-tight break-words hyphens-auto lowercase',
                         on ? 'font-semibold text-[#222222]' : 'text-[#6b6560]',
                       )}
                     >
@@ -459,10 +595,30 @@ function Composer({
 export function PrayerRequests({
   eventId,
   language,
+  selectedIds,
+  onToggleSelected,
+  selectable,
 }: {
   eventId: string
   /** The live stream's language: requests are listed translated into it. */
   language: PrayerLanguage
+  /**
+   * Which requests are ticked for a chant. Owned by the event shell, not
+   * here: the "Chant for N" bar has to sit in the shell's flow above the
+   * bottom nav, so the shell is what needs the selection.
+   */
+  selectedIds: Set<string>
+  /** The whole request, so the chant screen can list what is being chanted
+   * for without fetching the list a second time. */
+  onToggleSelected: (request: PrayerRequest) => void
+  /**
+   * Whether requests can be ticked for a chant at all.
+   *
+   * False when the event has no chant collection: there would be nothing to
+   * chant with, so the ticks, the card's on state and the "Chant for N" bar
+   * are all withheld rather than leading to an empty picker.
+   */
+  selectable: boolean
 }) {
   const { i18n } = useTranslation()
   const t = useWordedT()
@@ -573,8 +729,12 @@ export function PrayerRequests({
     queryClient.invalidateQueries({ queryKey: ['eventPrayerRequests', eventId] })
   }
 
-  const requests = data?.pages.flatMap((page) => page.prayer_requests) ?? []
+  const requests = useMemo(
+    () => data?.pages.flatMap((page) => page.prayer_requests) ?? [],
+    [data],
+  )
   const total = data?.pages[0]?.total ?? 0
+
 
   return (
     <section className="flex flex-col rounded-lg border border-[#ECECEC] lg:max-h-[calc(100dvh-5rem)]">
@@ -622,7 +782,7 @@ export function PrayerRequests({
         )}
 
         {requests.length > 0 && (
-          <ul>
+          <ul className="flex flex-col gap-3 py-3">
             {requests.map((request) => (
               <PrayerRequestItem
                 key={request.id}
@@ -630,6 +790,9 @@ export function PrayerRequests({
                 request={request}
                 onPray={handlePray}
                 praying={pray.isPending && pray.variables === request.id}
+                selected={selectable && selectedIds.has(request.id)}
+                onToggleSelected={onToggleSelected}
+                selectable={selectable}
               />
             ))}
           </ul>

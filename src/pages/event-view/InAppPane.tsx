@@ -46,25 +46,8 @@ function InAppPane({
   // badges are artwork with their own rules, and a hand-drawn icon beside
   // the words looks like neither.
   const stores = [
-<<<<<<< HEAD
-    { href: PLAY_STORE_URL, lead: t('footer.getItOn'), name: t('footer.googlePlay') },
-    { href: APP_STORE_URL, lead: t('footer.downloadOnThe'), name: t('footer.appStore') },
-=======
-    {
-      id: 'google_play',
-      href: PLAY_STORE_URL,
-      icon: <PlayStoreIcon className="h-6 w-6" />,
-      lead: t('footer.getItOn'),
-      name: t('footer.googlePlay'),
-    },
-    {
-      id: 'app_store',
-      href: APP_STORE_URL,
-      icon: <AppleIcon className="h-6 w-6" />,
-      lead: t('footer.downloadOnThe'),
-      name: t('footer.appStore'),
-    },
->>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
+    { id: 'google_play', href: PLAY_STORE_URL, lead: t('footer.getItOn'), name: t('footer.googlePlay') },
+    { id: 'app_store', href: APP_STORE_URL, lead: t('footer.downloadOnThe'), name: t('footer.appStore') },
   ]
 
   return (
@@ -96,17 +79,12 @@ function InAppPane({
         href={eventOpenUrl(eventId)}
         target="_blank"
         rel="noopener noreferrer"
-<<<<<<< HEAD
-        className="mt-8 flex h-14 w-full items-center justify-center rounded-xl bg-[#f34645] px-4 text-[17px] font-semibold text-white transition-colors hover:bg-[#e03b3a] active:translate-y-px"
-=======
         onClick={() => track('open_in_app_click', { event_id: eventId ?? undefined })}
-        className="flex h-12 w-full items-center justify-center rounded-xl bg-[#f34645] px-4 text-base font-semibold text-white transition-colors hover:bg-[#e03b3a] active:translate-y-px"
->>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
+        className="mt-8 flex h-14 w-full items-center justify-center rounded-xl bg-[#f34645] px-4 text-[17px] font-semibold text-white transition-colors hover:bg-[#e03b3a] active:translate-y-px"
       >
         {join}
       </a>
 
-<<<<<<< HEAD
       <p className="mt-6 text-[14px] text-[#6b6560]">
         {t('eventView.inApp.noApp')}
       </p>
@@ -118,6 +96,9 @@ function InAppPane({
             href={store.href}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              track('app_store_click', { event_id: eventId ?? undefined, store: store.id })
+            }
             className="flex h-14 flex-1 flex-col items-center justify-center rounded-xl border border-[#e8e6e3] px-2 leading-tight transition-colors hover:bg-[#fbfbfb]"
           >
             <span className="text-[11px] text-[#6b6560]">{store.lead}</span>
@@ -126,34 +107,6 @@ function InAppPane({
             </span>
           </a>
         ))}
-=======
-      <div className="flex w-full flex-col gap-2">
-        <p className="text-sm text-[#6b6560]">{t('eventView.inApp.noApp')}</p>
-        <div className="flex gap-2">
-          {stores.map((store) => (
-            <a
-              key={store.name}
-              href={store.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                track('app_store_click', { event_id: eventId ?? undefined, store: store.id })
-              }
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#f0e4d2] px-3 py-2 text-left transition-colors hover:bg-[#fff4e3]"
-            >
-              {store.icon}
-              <span className="flex flex-col leading-tight">
-                <span className="text-[10px] uppercase text-[#6b6560]">
-                  {store.lead}
-                </span>
-                <span className="text-sm font-medium text-[#222222]">
-                  {store.name}
-                </span>
-              </span>
-            </a>
-          ))}
-        </div>
->>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
       </div>
     </section>
   )

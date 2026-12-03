@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Calendar, Clock, ExternalLink, Globe, MapPin, Users } from 'lucide-react'
+import { Calendar, Clock, ExternalLink, Globe, MapPin, Play, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import Header from '@/components/ui/molecules/header'
@@ -26,6 +26,15 @@ import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
 import InAppPane from './InAppPane'
 import EventShareButton from './EventShareButton'
+import ChantSheet from './ChantSheet'
+import type {
+  PrayerRequest,
+  PrayerRequestsResponse,
+} from '@/types/prayer-request'
+import type { InfiniteData } from '@tanstack/react-query'
+import { fallbackMantra } from './floating-mantra'
+import IdentityDialog from './IdentityDialog'
+import { useAuth } from '@/auth/AuthContext'
 import { useVisibleFrame } from './use-visible-frame'
 import { RequestWordingProvider, wordingForTradition } from './request-wording'
 
@@ -266,6 +275,67 @@ const EventView = () => {
   // anywhere else would be arriving at a live ceremony with no ceremony.
   const [tab, setTab] = useState<EventTab>('live')
 
+  /**
+   * Requests ticked for a chant (sample.md 2 and 6).
+   *
+   * Held here rather than in PrayerRequests because the "Chant for N
+   * requests" bar belongs in the shell's flow, directly above the bottom
+   * nav. Positioned inside the requests panel it landed against whichever
+   * ancestor happened to be positioned — the sticky aside on a wide screen,
+   * the panel itself on a phone — so it was clipped by the nav or pushed
+   * off-screen entirely.
+   */
+  const [chantSelection, setChantSelection] = useState<Map<string, PrayerRequest>>(
+    new Map(),
+  )
+  /** "Select a Paritta" is open over the page. */
+  const [chantOpen, setChantOpen] = useState(false)
+
+  const { i18n } = useTranslation()
+  const { hasIdentity } = useAuth()
+  const queryClient = useQueryClient()
+
+  /**
+   * The words that float up on a Sādhu, the same ones the request cards
+   * use: the event's own mantra, else the built-in one for the UI language.
+   *
+   * Read from the cache the requests list already filled rather than
+   * fetched again — that query is keyed by viewer, which only the list
+   * knows. Called while the chant screen is rendering, by which point the
+   * list has long since loaded; a plain read, so it needs no memo.
+   */
+  const resolveMantraText = () => {
+    const cached = queryClient.getQueriesData<InfiniteData<PrayerRequestsResponse>>(
+      { queryKey: ['eventPrayerRequests', eventId] },
+    )
+    const mantra = cached
+      .map(([, value]) => value?.pages?.[0]?.mantra)
+      .find((entry) => entry?.pronunciation?.trim() || entry?.mantra?.trim())
+    return (
+      mantra?.pronunciation?.trim() ||
+      mantra?.mantra?.trim() ||
+      fallbackMantra(i18n.language)
+    )
+  }
+  const [identityOpen, setIdentityOpen] = useState(false)
+  const afterIdentity = useRef<(() => void) | null>(null)
+  const requireIdentity = (then: () => void) => {
+    afterIdentity.current = then
+    setIdentityOpen(true)
+  }
+  const toggleChantSelection = (request: PrayerRequest) =>
+    setChantSelection((current) => {
+      const next = new Map(current)
+      if (!next.delete(request.id)) next.set(request.id, request)
+      return next
+    })
+
+  /** Leaving the chant flow drops the ticks, so the page is back to rest. */
+  const closeChant = () => {
+    setChantOpen(false)
+    setChantSelection(new Map())
+  }
+
   // Pinned to the whole frame and never moved, so it measures the frame
   // rather than the shell that follows the measurement.
   const frameRef = useRef<HTMLDivElement>(null)
@@ -294,6 +364,13 @@ const EventView = () => {
     retry: false,
     refetchOnWindowFocus: false,
   })
+
+  /**
+   * The event has a chant collection, so requests can be ticked and chanted
+   * for. Without one there is nothing to play, so the ticks, the bar and the
+   * picker are all withheld instead of leading to an empty screen.
+   */
+  const canChant = Boolean(data?.group_recitation_collection_id)
 
   // The event's own content — title, description, prayer requests — follows
   // the interface language, which a stream pick also moves: someone
@@ -511,7 +588,13 @@ const EventView = () => {
                   tab !== 'paritta' && 'max-lg:hidden',
                 )}
               >
-                <PrayerRequests eventId={data.id} language={prayerLanguage} />
+                <PrayerRequests
+                  eventId={data.id}
+                  language={prayerLanguage}
+                  selectedIds={new Set(chantSelection.keys())}
+                  onToggleSelected={toggleChantSelection}
+                  selectable={canChant}
+                />
               </aside>
 
               {/* The way into the app: a pane on a phone, and nothing at all
@@ -526,6 +609,30 @@ const EventView = () => {
             </div>
             )}
           </div>
+
+          {/* sample.md 6: a long card above the bottom bar, once something is
+              ticked. In the shell's flow like the nav below it, so nothing
+              can clip it and it cannot overlap the nav. Hidden along with
+              the requests panel on a phone showing another tab. */}
+          {data && canChant && chantSelection.size > 0 && (
+            <div
+              className={cn(
+                'shrink-0 border-t border-[#f0e4d2] bg-background px-4 py-3',
+                tab !== 'paritta' && 'max-lg:hidden',
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setChantOpen(true)}
+                className="mx-auto flex w-full max-w-[420px] items-center justify-center gap-2 rounded-full bg-[#a9683f] px-6 py-3.5 text-[17px] font-semibold text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
+              >
+                <Play className="size-5 fill-current" strokeWidth={0} />
+                {t('prayerRequests.chantForRequests', {
+                  count: chantSelection.size,
+                })}
+              </button>
+            </div>
+          )}
 
           {/* Outside the scroll region: in the shell's flow, so it sits at the
               bottom of the shell whatever the content does. */}
@@ -542,7 +649,43 @@ const EventView = () => {
               spaceName={data.group_name}
             />
           )}
-          {data && <EventShareButton eventId={data.id} title={meta?.name} />}
+          {data && (
+            <EventShareButton
+              eventId={data.id}
+              title={meta?.name}
+              lifted={canChant && chantSelection.size > 0}
+            />
+          )}
+
+          {data && chantOpen && canChant && data.group_recitation_collection_id && (
+            <ChantSheet
+              eventId={data.id}
+              collectionId={data.group_recitation_collection_id}
+              requests={[...chantSelection.values()]}
+              hasIdentity={hasIdentity}
+              mantraText={resolveMantraText()}
+              onRequireIdentity={requireIdentity}
+              onClose={closeChant}
+              onPrayersRecorded={() => {
+                queryClient.invalidateQueries({
+                  queryKey: ['eventPrayerRequests', data.id],
+                })
+              }}
+            />
+          )}
+
+          <IdentityDialog
+            open={identityOpen}
+            onOpenChange={(open) => {
+              setIdentityOpen(open)
+              if (!open) afterIdentity.current = null
+            }}
+            onDone={() => {
+              const action = afterIdentity.current
+              afterIdentity.current = null
+              action?.()
+            }}
+          />
         </RequestWordingProvider>
       </main>
     </>

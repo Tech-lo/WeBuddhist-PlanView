@@ -76,7 +76,20 @@ async function copyText(text: string): Promise<boolean> {
  * frame-fixed button would be left behind at the bottom of the frame, out of
  * sight. The shell is `position: fixed`, so it is the containing block.
  */
-function EventShareButton({ eventId, title }: { eventId?: string; title?: string }) {
+function EventShareButton({
+  eventId,
+  title,
+  lifted = false,
+}: {
+  eventId?: string
+  title?: string
+  /**
+   * The "Chant for N requests" bar is showing in the shell's flow, so the
+   * button has to clear it as well as the nav. The bar is only ever there
+   * while something is selected, which is why this is not a fixed offset.
+   */
+  lifted?: boolean
+}) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   /** The link, shown only when neither sharing nor copying was allowed. */
@@ -106,37 +119,16 @@ function EventShareButton({ eventId, title }: { eventId?: string; title?: string
         track('event_share', { event_id: eventId, method: 'share_sheet' })
         return
       }
-<<<<<<< HEAD
-=======
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url)
-        track('event_share', { event_id: eventId, method: 'copy_link' })
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2000)
-      }
->>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
     } catch (e) {
       // Dismissing the sheet is not a failure; anything else falls through to
       // the clipboard.
       if ((e as Error).name === 'AbortError') return
-<<<<<<< HEAD
-=======
-      // A share sheet that refused (permission, unsupported target): fall
-      // back to the clipboard so the tap still does something.
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(url)
-          track('event_share', { event_id: eventId, method: 'copy_link' })
-          setCopied(true)
-          setTimeout(() => setCopied(false), 2000)
-        }
-      } catch {
-        /* nothing left to try */
-      }
->>>>>>> be56aab1e9ed0d50ade4b06b98930b88f4bf68b8
     }
 
+    // A share sheet that was unavailable or refused: fall back to the
+    // clipboard, then to showing the link, so the tap still does something.
     if (await copyText(url)) {
+      track('event_share', { event_id: eventId, method: 'copy_link' })
       setCopied(true)
       return
     }
@@ -144,7 +136,12 @@ function EventShareButton({ eventId, title }: { eventId?: string; title?: string
   }
 
   return (
-    <div className="absolute right-4 bottom-20 z-50 flex flex-col items-end gap-2 lg:bottom-6">
+    <div
+      className={cn(
+        'absolute right-4 z-50 flex flex-col items-end gap-2',
+        lifted ? 'bottom-40 lg:bottom-28' : 'bottom-20 lg:bottom-6',
+      )}
+    >
       {manualUrl && (
         <div className="flex w-[min(20rem,calc(100vw-2rem))] items-center gap-2 rounded-xl border border-[#f0e4d2] bg-white p-2 shadow-[0_4px_16px_rgba(16,37,68,0.12)]">
           <input

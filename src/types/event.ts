@@ -80,4 +80,8 @@ export interface EventDetail {
   image?: ImageSet | null
   image_url?: string | null
   participant_count?: number
+  /** The space's chant collection linked to this event; the parittas people
+   * can chant for the requests they tick. */
+  group_recitation_collection_id?: string | null
+  group_recitation_collection?: LinkedResource | null
 }

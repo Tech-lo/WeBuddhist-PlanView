@@ -177,7 +177,9 @@
       "notFound_paritta": "This paritta request is no longer available.",
       "tooManyRequests": "You've posted several prayer requests recently. Please try again later.",
       "tooManyRequests_paritta": "You've posted several paritta requests recently. Please try again later."
-    }
+    },
+    "chantForRequests_one": "Chant for {{count}} request",
+    "chantForRequests_other": "Chant for {{count}} requests"
   },
   "identity": {
     "title": "Join in prayer",
@@ -236,5 +238,33 @@
     "commentsError": "Comments could not be loaded.",
     "noComments": "No comments yet.",
     "loadMoreComments": "Load more comments"
+  },
+  "chant": {
+    "selectTitle": "Select a Paritta",
+    "searchPlaceholder": "Search parittas",
+    "loadError": "Couldn't load the parittas for this event.",
+    "empty": "This event has no parittas with a recording yet.",
+    "noMatches": "No paritta matches that.",
+    "untitled": "Untitled paritta",
+    "forRequests_one": "for {{count}} request",
+    "forRequests_other": "for {{count}} requests",
+    "play": "Play",
+    "pause": "Pause",
+    "back10": "Back 10 seconds",
+    "forward10": "Forward 10 seconds",
+    "recorded_one": "Chanted for {{count}} request",
+    "recorded_other": "Chanted for {{count}} requests",
+    "recordError": "The chant played, but recording it failed. Please try again.",
+    "addOwnRequest": "Add your own request",
+    "prayingForPeople_one": "You are chanting for {{count}} person",
+    "prayingForPeople_other": "You are chanting for {{count}} people",
+    "textView": "Chant-along text",
+    "requestsView": "Requests",
+    "textUnavailable": "The chant-along text isn't available here yet.",
+    "doneTitle_one": "You chanted for {{count}} person",
+    "doneTitle_other": "You chanted for {{count}} people",
+    "doneBody_one": "A prayer has been added to their request.",
+    "doneBody_other": "A prayer has been added to each of their requests.",
+    "doneAction": "Done"
   }
 }
