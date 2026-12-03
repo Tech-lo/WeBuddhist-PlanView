@@ -385,10 +385,14 @@ function Composer({
           <legend className="pb-1 text-sm font-medium text-[#222222]">
             {t('prayerRequests.chooseIntention')}
           </legend>
+          {/* Five to a row, so the whole choice is on screen at once and
+              nobody has to scroll to find the one they came for. Fixed
+              columns rather than wrapping: equal widths keep the discs on a
+              grid, and a sixth intention starts a second row of five. */}
           <div
             role="radiogroup"
             aria-label={t('prayerRequests.chooseIntention')}
-            className="flex flex-wrap gap-x-3 gap-y-2"
+            className="grid grid-cols-5 gap-x-1 gap-y-3"
           >
             {[...intentionOptions]
               .sort((a, b) => a.display_order - b.display_order)
@@ -402,20 +406,23 @@ function Composer({
                     aria-checked={on}
                     title={option.description || option.label}
                     onClick={() => setIntention(on ? NO_INTENTION : option.slug)}
-                    className="flex w-[4.5rem] flex-col items-center gap-1"
+                    className="flex w-full min-w-0 flex-col items-center gap-1"
                   >
                     <span
                       // A hairline border so a pale intention still reads as
                       // a disc on white.
                       className={cn(
-                        'size-9 rounded-full border border-black/10 ring-2 ring-offset-2 transition',
+                        'size-8 shrink-0 rounded-full border border-black/10 ring-2 ring-offset-2 transition sm:size-9',
                         on ? 'ring-[#222222]' : 'ring-transparent',
                       )}
                       style={{ backgroundColor: option.color }}
                     />
                     <span
+                      // Two lines if a name needs them: a column is narrow
+                      // at five across, and clipping "Safe birth" would hide
+                      // which intention it is.
                       className={cn(
-                        'w-full text-center text-[11px] leading-tight',
+                        'w-full text-center text-[10px] leading-tight break-words hyphens-auto',
                         on ? 'font-semibold text-[#222222]' : 'text-[#6b6560]',
                       )}
                     >
