@@ -1,8 +1,5 @@
 import { initializeApp } from "firebase/app";
-import {
-  initializeAnalytics,
-  setDefaultEventParameters,
-} from "firebase/analytics";
+import { initializeAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
@@ -28,24 +25,22 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-// is_embedded and embed_host go on every event — page views and the automatic
-// ones too — so traffic can be split by the site that embeds this page.
-// Set before initializeAnalytics so the first events carry them.
-if (typeof window !== "undefined") {
-  setDefaultEventParameters(embedEventParams);
-}
-
 // send_page_view: false — FirebaseRouteAnalytics sends every page view, so
 // the automatic one counted each load twice.
 // cookie_flags — lets Analytics keep its cookie when the page is embedded in
 // another site (e.g. lbdfi.org/live), so returning visitors are not counted
 // as new ones.
+// embedEventParams — is_embedded and embed_host go on every event, page views
+// and the automatic ones too, so traffic can be split by the site that embeds
+// this page. They are config values because setDefaultEventParameters did not
+// reach the events actually sent.
 export const analytics =
   typeof window !== "undefined"
     ? initializeAnalytics(app, {
         config: {
           send_page_view: false,
           cookie_flags: "SameSite=None;Secure",
+          ...embedEventParams,
         },
       })
     : undefined;
