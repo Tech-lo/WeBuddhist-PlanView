@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2, HandHeart, LogOut } from 'lucide-react'
+import { Check, CheckCircle2, HandHeart, Loader2, LogOut, Mic } from 'lucide-react'
 import { AnjaliIcon } from './EventBottomNav'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
@@ -28,6 +28,7 @@ import IdentityDialog from './IdentityDialog'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { useWordedT, type WordedT } from './request-wording'
 import { intentionGradient, intentionTextColor } from './intentions'
+import { useVoiceInput } from './use-voice-input'
 
 type Origin = { x: number; y: number }
 
@@ -444,6 +445,19 @@ function Composer({
   const { hasIdentity, guest } = useAuth()
   const [body, setBody] = useState('')
   const [intention, setIntention] = useState(NO_INTENTION)
+  const [voiceError, setVoiceError] = useState<string>()
+
+  const voice = useVoiceInput({
+    // Dictation adds to what is already typed rather than replacing it, so a
+    // half-written request survives a change of mind about how to finish it.
+    onText: (text) =>
+      setBody((current) => {
+        const joined = current.trim() ? `${current.trim()} ${text}` : text
+        return joined.slice(0, BODY_MAX_LENGTH)
+      }),
+    onError: (code) => setVoiceError(t(`prayerRequests.voice.${code}`)),
+  })
+  const holding = voice.status === 'recording'
 
   const { data: intentions } = useQuery({
     queryKey: ['prayerIntentions', eventId],
@@ -578,6 +592,50 @@ function Composer({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        {voice.supported && (
+          /* Hold to record, release to send. Pointer events rather than
+             mouse/touch pairs: one set covers finger, pen and mouse, and
+             `onPointerLeave` ends a hold that slid off the button, which
+             otherwise never gets its release. */
+          <button
+            type="button"
+            aria-label={t('prayerRequests.voice.hold')}
+            aria-pressed={holding}
+            disabled={voice.status === 'transcribing'}
+            onPointerDown={(e) => {
+              e.preventDefault()
+              // Keeps the hold alive if the finger drifts off the button.
+              e.currentTarget.setPointerCapture(e.pointerId)
+              setVoiceError(undefined)
+              void voice.start()
+            }}
+            onPointerUp={voice.stop}
+            onPointerCancel={voice.stop}
+            onPointerLeave={voice.stop}
+            // A hold is not a text selection; stop the long-press menu.
+            onContextMenu={(e) => e.preventDefault()}
+            className={cn(
+              'flex size-9 shrink-0 select-none items-center justify-center rounded-full border transition-colors',
+              holding
+                ? 'border-transparent bg-[#f34645] text-white'
+                : 'border-[#ECECEC] bg-white text-[#6b6560] hover:bg-[#fff4e3]',
+              voice.status === 'transcribing' && 'opacity-60',
+            )}
+          >
+            {voice.status === 'transcribing' ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Mic className="size-4" />
+            )}
+          </button>
+        )}
+        <span className="text-xs text-muted-foreground" aria-live="polite">
+          {holding
+            ? t('prayerRequests.voice.recording')
+            : voice.status === 'transcribing'
+              ? t('prayerRequests.voice.transcribing')
+              : ''}
+        </span>
         <span className="ml-auto text-xs text-muted-foreground">
           {body.length}/{BODY_MAX_LENGTH}
         </span>
@@ -585,6 +643,7 @@ function Composer({
           {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
         </Button>
       </div>
+      {voiceError && <p className="text-xs text-destructive">{voiceError}</p>}
       {mutation.isError && (
         <p className="text-xs text-destructive">{errorMessage(mutation.error, t)}</p>
       )}

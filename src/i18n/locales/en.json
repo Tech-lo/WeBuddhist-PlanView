@@ -179,7 +179,18 @@
       "tooManyRequests_paritta": "You've posted several paritta requests recently. Please try again later."
     },
     "chantForRequests_one": "Chant for {{count}} request",
-    "chantForRequests_other": "Chant for {{count}} requests"
+    "chantForRequests_other": "Chant for {{count}} requests",
+    "voice": {
+      "hold": "Hold to speak",
+      "recording": "Recording… release to send",
+      "transcribing": "Writing it down…",
+      "micDenied": "Microphone access was refused. Allow it in your browser to speak a request.",
+      "tooShort": "That was too short. Hold the button while you speak.",
+      "nothingHeard": "Nothing was heard. Please try again.",
+      "tooMany": "Too many recordings just now. Please wait a minute.",
+      "unavailable": "Speaking a request isn't available right now.",
+      "failed": "That recording couldn't be turned into text. Please try again."
+    }
   },
   "identity": {
     "title": "Join in prayer",
