@@ -1,8 +1,12 @@
 import { initializeApp } from "firebase/app";
-import { initializeAnalytics } from "firebase/analytics";
+import {
+  initializeAnalytics,
+  setDefaultEventParameters,
+} from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { embedEventParams } from "@/lib/embed-context";
 
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
 const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
@@ -23,6 +27,13 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+
+// is_embedded and embed_host go on every event — page views and the automatic
+// ones too — so traffic can be split by the site that embeds this page.
+// Set before initializeAnalytics so the first events carry them.
+if (typeof window !== "undefined") {
+  setDefaultEventParameters(embedEventParams);
+}
 
 // send_page_view: false — FirebaseRouteAnalytics sends every page view, so
 // the automatic one counted each load twice.
