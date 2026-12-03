@@ -2,20 +2,13 @@ import { useRef, useState } from 'react'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
 import { CheckCircle2, HandHeart, LogOut } from 'lucide-react'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/atom/select'
+import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { useAuth } from '@/auth/AuthContext'
 import { loadGuestIdentity } from '@/auth/identity'
@@ -31,6 +24,7 @@ import type {
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
+import { useWordedT, type WordedT } from './request-wording'
 
 type Origin = { x: number; y: number }
 
@@ -68,7 +62,7 @@ const fetchIntentions = async (eventId: string): Promise<PrayerIntentionsRespons
 }
 
 /** A user-facing message for a failed post or prayer. */
-function errorMessage(error: unknown, t: TFunction): string {
+function errorMessage(error: unknown, t: WordedT): string {
   if (!isAxiosError(error)) return t('prayerRequests.errors.generic')
   const status = error.response?.status
   const detail = error.response?.data?.detail
@@ -112,7 +106,7 @@ function initials(name: string | null | undefined): string {
 /** The "N praying" label. Hovering it lists up to 10 people praying and how
  * many times each prayed, on every request, whoever posted it. */
 function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRequest }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const [open, setOpen] = useState(false)
   const canPeek = request.prayer_count > 0
 
@@ -208,7 +202,7 @@ function PrayerRequestItem({
   onPray: (request: PrayerRequest, origin: Origin) => void
   praying: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const dateLocale = useDateLocale()
   const [showOriginal, setShowOriginal] = useState(false)
   const name = request.sender_name || t('prayerRequests.anonymous')
@@ -317,7 +311,7 @@ function Composer({
   onRequireIdentity: (then: () => void) => void
   onPosted: (request: PrayerRequest) => void
 }) {
-  const { t } = useTranslation()
+  const t = useWordedT()
   const { hasIdentity, guest } = useAuth()
   const [body, setBody] = useState('')
   const [intention, setIntention] = useState(NO_INTENTION)
@@ -388,24 +382,66 @@ function Composer({
         aria-label={t('prayerRequests.composerPlaceholder')}
         className="w-full resize-none rounded-md border border-[#ECECEC] p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
+      {intentionOptions.length > 0 && (
+        /* The intentions as their own colours, named underneath: the colour
+           is what the request is marked with once posted, so choosing one
+           should show it, not a word in a list. Choosing the one already
+           chosen clears it, which is what the old "no intention" entry did. */
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-1 text-sm font-medium text-[#222222]">
+            {t('prayerRequests.chooseIntention')}
+          </legend>
+          {/* Five to a row, so the whole choice is on screen at once and
+              nobody has to scroll to find the one they came for. Fixed
+              columns rather than wrapping: equal widths keep the discs on a
+              grid, and a sixth intention starts a second row of five. */}
+          <div
+            role="radiogroup"
+            aria-label={t('prayerRequests.chooseIntention')}
+            className="grid grid-cols-5 gap-x-1 gap-y-3"
+          >
+            {[...intentionOptions]
+              .sort((a, b) => a.display_order - b.display_order)
+              .map((option) => {
+                const on = intention === option.slug
+                return (
+                  <button
+                    key={option.slug}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    title={option.description || option.label}
+                    onClick={() => setIntention(on ? NO_INTENTION : option.slug)}
+                    className="flex w-full min-w-0 flex-col items-center gap-1"
+                  >
+                    <span
+                      // A hairline border so a pale intention still reads as
+                      // a disc on white.
+                      className={cn(
+                        'size-8 shrink-0 rounded-full border border-black/10 ring-2 ring-offset-2 transition sm:size-9',
+                        on ? 'ring-[#222222]' : 'ring-transparent',
+                      )}
+                      style={{ backgroundColor: option.color }}
+                    />
+                    <span
+                      // Two lines if a name needs them: a column is narrow
+                      // at five across, and clipping "Safe birth" would hide
+                      // which intention it is.
+                      className={cn(
+                        'w-full text-center text-[10px] leading-tight break-words hyphens-auto',
+                        on ? 'font-semibold text-[#222222]' : 'text-[#6b6560]',
+                      )}
+                    >
+                      {option.label}
+                    </span>
+                  </button>
+                )
+              })}
+          </div>
+        </fieldset>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
-        {intentionOptions.length > 0 && (
-          <Select value={intention} onValueChange={setIntention}>
-            <SelectTrigger className="h-8 min-w-[140px] text-xs">
-              <SelectValue placeholder={t('prayerRequests.intention')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_INTENTION}>{t('prayerRequests.noIntention')}</SelectItem>
-              {[...intentionOptions]
-                .sort((a, b) => a.display_order - b.display_order)
-                .map((option) => (
-                  <SelectItem key={option.slug} value={option.slug}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        )}
         <span className="ml-auto text-xs text-muted-foreground">
           {body.length}/{BODY_MAX_LENGTH}
         </span>
@@ -428,7 +464,8 @@ export function PrayerRequests({
   /** The live stream's language: requests are listed translated into it. */
   language: PrayerLanguage
 }) {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
+  const t = useWordedT()
   const queryClient = useQueryClient()
   const { user, guest, hasIdentity, displayName, signOut } = useAuth()
   const [dialogOpen, setDialogOpen] = useState(false)

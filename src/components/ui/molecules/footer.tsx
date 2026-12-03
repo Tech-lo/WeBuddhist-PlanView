@@ -1,6 +1,7 @@
 import { useGroupDetails, useSeriesDetails } from "@/client_details/hooks";
 import { getSeriesGroupId } from '@/lib/series-utils'
 import { AppleIcon, PlayStoreIcon } from "@/components/icons/icons"
+import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/app-store"
 import { useParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -16,13 +17,13 @@ const Footer = () => {
             name: t("footer.googlePlay"),
             description: t("footer.getItOn"),
             icon: <PlayStoreIcon className="w-8 h-8" />,
-            href: "https://play.google.com/store/apps/details?id=org.pecha.app&hl=en_IN&pli=1",
+            href: PLAY_STORE_URL,
         },
         {
             name: t("footer.appStore"),
             description: t("footer.downloadOnThe"),
             icon: <AppleIcon className="w-8 h-8" />,
-            href: "https://apps.apple.com/in/app/webuddhist/id6745810914",
+            href: APP_STORE_URL,
         },
     ]
 

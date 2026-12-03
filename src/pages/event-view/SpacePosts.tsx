@@ -506,7 +506,13 @@ function PostItem({
 }
 
 /** The posts of the space (group) the event belongs to, newest first. */
-export function SpacePosts({ groupId, groupName }: { groupId: string; groupName?: string | null }) {
+export function SpacePosts({
+  groupId,
+  groupName,
+}: {
+  groupId: string
+  groupName?: string | null
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { user, ready } = useAuth()

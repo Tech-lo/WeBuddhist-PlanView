@@ -1,26 +1,33 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Calendar, Clock, ExternalLink, MapPin, Users } from 'lucide-react'
+import { Calendar, Clock, ExternalLink, Globe, MapPin, Users } from 'lucide-react'
 import api from '@/lib/api'
+import { cn } from '@/lib/utils'
 import Header from '@/components/ui/molecules/header'
 import { Badge } from '@/components/ui/atom/badge'
-import { Button } from '@/components/ui/atom/button'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import { track } from '@/lib/track'
 import EventLiveVideo from './EventLiveVideo'
-import { LANG_QUERY_PARAM, parseAppLocale } from '@/i18n/locale-utils'
+import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
+import { nativeLanguageName } from '@/i18n/language-names'
 import { useDateLocale } from '@/i18n/use-date-locale'
+import { useLocale } from '@/i18n/use-locale'
 import { getImageUrl } from '@/types/image'
 import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event'
 import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
+import EventBottomNav, { type EventTab } from './EventBottomNav'
+import InAppPane from './InAppPane'
+import EventShareButton from './EventShareButton'
+import { useVisibleFrame } from './use-visible-frame'
+import { RequestWordingProvider, wordingForTradition } from './request-wording'
 
 // Fetched without `language`: passing it makes the backend drop videos in
 // other languages, which the live-video language picker needs. Metadata and
@@ -34,6 +41,8 @@ const fetchEventById = async (eventId: string): Promise<EventDetail> => {
 const sameLang = (a: string | undefined, b: string) =>
   (a ?? '').toLowerCase() === b.toLowerCase()
 
+/** The event's name and description in `language`, else English, else
+ * whatever the event has — a title has to render. */
 function pickMetadata(
   metadata: EventDetail['metadata'],
   language: string,
@@ -61,9 +70,17 @@ function byLanguage<T extends { language: string; display_order: number }>(
 const markdownClassName =
   'text-[#3D3D3A] leading-relaxed [&_p:not(:last-child)]:mb-4 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#ECECEC] [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:mb-4 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-[#fbfbfb] [&_pre]:p-3 [&_code]:rounded-sm [&_code]:bg-[#fbfbfb] [&_code]:px-1 [&_hr]:my-4 [&_img]:rounded-lg'
 
-function EventDescription({ text, fontClass }: { text: string; fontClass: string }) {
+function EventDescription({
+  text,
+  fontClass,
+  lang,
+}: {
+  text: string
+  fontClass: string
+  lang?: string
+}) {
   return (
-    <div className={`${markdownClassName} ${fontClass}`}>
+    <div lang={lang} className={`${markdownClassName} ${fontClass}`}>
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -90,24 +107,21 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
 }
 
 /**
- * A language's name in its own script ("मराठी", "မြန်မာ"), so a viewer can
- * find their stream whatever the page language is. Falls back to the code.
+ * The stream language shown: the viewer's own pick, else a stream in the
+ * interface language, else English, else the first one the event has.
+ *
+ * `preferred` only seeds the initial choice. Once the viewer picks a stream
+ * language it stands on its own, and changing the interface language does
+ * not move them off it — the page follows the stream, not the other way
+ * round (see `handleVideoLanguageChange`).
  */
-function nativeLanguageName(code: string): string {
-  try {
-    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code)
-    if (name && name.toLowerCase() !== code) {
-      return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
-    }
-  } catch {
-    // Not a valid BCP 47 tag.
-  }
-  return code.toUpperCase()
-}
-
-/** The stream language shown: the viewer's pick, else English, else the first. */
-function resolveVideoLanguage(languages: string[], selected: string | undefined) {
+function resolveVideoLanguage(
+  languages: string[],
+  selected: string | undefined,
+  preferred?: string,
+) {
   if (selected && languages.includes(selected)) return selected
+  if (preferred && languages.includes(preferred)) return preferred
   return languages.includes('en') ? 'en' : languages[0]
 }
 
@@ -117,100 +131,123 @@ function toPrayerLanguage(language: string | undefined): PrayerLanguage {
   return (language ?? '').trim().toUpperCase() || 'EN'
 }
 
+/** Each stream numbered within its own language, for a stream with no label
+ * of its own. */
+function labelledVideos(videos: EventYoutube[]) {
+  const ordered = [...videos].sort((a, b) => a.display_order - b.display_order)
+  const seen = new Map<string, number>()
+  return ordered.map((video) => {
+    const language = video.language.toLowerCase()
+    const index = (seen.get(language) ?? 0) + 1
+    seen.set(language, index)
+    return { video, language, index }
+  })
+}
+
 function LiveVideo({
   eventId,
   videos,
   selectedLanguage,
   onLanguageChange,
+  uiLanguage,
 }: {
   eventId: string
   videos: EventYoutube[]
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
+  /** Seeds the first stream pick only; after that the stream leads, and
+   * picking one switches the interface into its language. */
+  uiLanguage: string
 }) {
   const { t } = useTranslation()
 
   const languages = videoLanguages(videos)
   const [selectedVideoId, setSelectedVideoId] = useState<string>()
 
-  const language = resolveVideoLanguage(languages, selectedLanguage)
-  const languageVideos = videos
-    .filter((v) => sameLang(v.language, language))
-    .sort((a, b) => a.display_order - b.display_order)
+  const language = resolveVideoLanguage(languages, selectedLanguage, uiLanguage)
+  const entries = labelledVideos(videos)
+  // The viewer's own pick stands; otherwise the first stream in the language
+  // resolved above, which already falls back to English or the first stream
+  // when the interface language has none.
   const current =
-    languageVideos.find((v) => v.id === selectedVideoId) ?? languageVideos[0]
+    entries.find((e) => e.video.id === selectedVideoId) ??
+    entries.find((e) => e.language === language)
 
   if (!current) return null
+
+  // A language with a single stream needs no more than its own name on the
+  // button; one with several also needs to say which stream.
+  const perLanguage = new Map<string, number>()
+  for (const { language: lng } of entries) {
+    perLanguage.set(lng, (perLanguage.get(lng) ?? 0) + 1)
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <EventLiveVideo
-        key={current.id}
-        url={current.url}
+        key={current.video.id}
+        url={current.video.url}
         eventId={eventId}
-        language={language}
+        language={current.language}
+        autoPlay
       />
 
+      {/* One pill for every stream the event has, each labelled with its own
+          language — the stream picker and the per-language picker are the
+          same control. A globe leads the row in place of the word
+          "language", which nobody should have to be able to read. */}
       <div className="flex flex-wrap items-center gap-2">
-        {languages.length > 1 && (
-          <>
-          <span className="text-sm text-muted-foreground">
-            {t('eventView.videoLanguage')}
-          </span>
-          {languages.map((lng) => (
-            <Button
-              key={lng}
-              size="sm"
-              variant={lng === language ? 'default' : 'outline'}
-              aria-pressed={lng === language}
-              onClick={() => {
-                if (lng !== language) {
-                  track('stream_language_change', {
-                    event_id: eventId,
-                    language: lng,
-                    previous_language: language,
-                  })
-                }
-                onLanguageChange(lng)
-                setSelectedVideoId(undefined)
-              }}
-            >
-              <span lang={lng} className={contentLanguageFontClass(lng)}>
-                {nativeLanguageName(lng)}
-              </span>
-            </Button>
-          ))}
-          </>
-        )}
-        <a
-          href="https://webuddhist.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() =>
-            track('continue_on_webuddhist_click', { event_id: eventId, language })
-          }
-          className="ml-auto text-sm font-medium text-[#3D3D3A] underline-offset-4 hover:underline shrink-0"
-        >
-          {t('common.continueOnWeBuddhist')}
-        </a>
-      </div>
+        <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
+        <span className="sr-only">{t('eventView.videoLanguage')}</span>
 
-      {/* Several videos in the same language: let the viewer switch between them. */}
-      {languageVideos.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {languageVideos.map((video, index) => (
-            <Button
-              key={video.id}
-              size="sm"
-              variant={video.id === current.id ? 'secondary' : 'ghost'}
-              aria-pressed={video.id === current.id}
-              onClick={() => setSelectedVideoId(video.id)}
-            >
-              {video.label || t('eventView.videoFallback', { index: index + 1 })}
-            </Button>
-          ))}
-        </div>
-      )}
+        {entries.length > 1 ? (
+          entries.map(({ video, language: lng, index }) => {
+            const on = video.id === current.video.id
+            return (
+              <button
+                key={video.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  if (lng !== current.language) {
+                    track('stream_language_change', {
+                      event_id: eventId,
+                      language: lng,
+                      previous_language: current.language,
+                    })
+                  }
+                  setSelectedVideoId(video.id)
+                  onLanguageChange(lng)
+                }}
+                className={cn(
+                  'flex h-9 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
+                  on
+                    ? 'bg-[#1a1a1a] font-semibold text-white'
+                    : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
+                )}
+              >
+                <span lang={lng} className={contentLanguageFontClass(lng)}>
+                  {nativeLanguageName(lng)}
+                </span>
+                {(perLanguage.get(lng) ?? 0) > 1 && (
+                  <span className="opacity-70">
+                    {video.label || t('eventView.videoFallback', { index })}
+                  </span>
+                )}
+              </button>
+            )
+          })
+        ) : (
+          // Nothing to choose between, but the one stream still says which
+          // language it is in.
+          <span
+            lang={current.language}
+            className={`text-sm text-[#6b6560] ${contentLanguageFontClass(current.language)}`}
+          >
+            {nativeLanguageName(current.language)}
+          </span>
+        )}
+      </div>
     </div>
   )
 }
@@ -219,9 +256,36 @@ const EventView = () => {
   const { t } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
   const [params] = useSearchParams()
-  const language = parseAppLocale(params.get(LANG_QUERY_PARAM)) ?? 'en'
+  const language = parseAppLanguage(params.get(LANG_QUERY_PARAM)) ?? 'en'
   const dateLocale = useDateLocale()
+  const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
+  // Narrow screens show one pane at a time, switched from the bottom bar;
+  // from `lg` up they are all on screen and this is ignored. It opens on the
+  // stream: the video lives in that pane and nowhere else, so opening
+  // anywhere else would be arriving at a live ceremony with no ceremony.
+  const [tab, setTab] = useState<EventTab>('live')
+
+  // Pinned to the whole frame and never moved, so it measures the frame
+  // rather than the shell that follows the measurement.
+  const frameRef = useRef<HTMLDivElement>(null)
+  const visible = useVisibleFrame(frameRef)
+
+  /**
+   * Picking a stream language switches the whole page into it, so the viewer
+   * reads the event — and posts prayer requests — in the language they are
+   * listening in. Only an explicit pick syncs: the stream the page opens on
+   * already prefers the interface language, and falling back to English
+   * there must not drag the interface along with it.
+   *
+   * A stream language the platform does not serve leaves the interface where
+   * it is, since there is nothing to switch it to.
+   */
+  const handleVideoLanguageChange = (streamLanguage: string) => {
+    setVideoLanguage(streamLanguage)
+    const uiLanguage = parseAppLanguage(streamLanguage)
+    if (uiLanguage) setLocale(uiLanguage)
+  }
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['event', eventId],
@@ -231,17 +295,21 @@ const EventView = () => {
     refetchOnWindowFocus: false,
   })
 
-  const meta = data ? pickMetadata(data.metadata, language) : undefined
-  const fontClass = contentLanguageFontClass(language)
+  // The event's own content — title, description, prayer requests — follows
+  // the interface language, which a stream pick also moves: someone
+  // switching to the Tibetan stream reads the page in Tibetan too.
+  const contentLanguage = language
+  const prayerLanguage = toPrayerLanguage(contentLanguage)
+
+  const meta = data ? pickMetadata(data.metadata, contentLanguage) : undefined
+  // The font and the `lang` attribute follow the text that is actually shown:
+  // a Tibetan stream whose metadata exists only in English must not be set in
+  // the Tibetan face.
+  const metaLang = (meta?.language ?? contentLanguage).toLowerCase()
+  const fontClass = contentLanguageFontClass(metaLang)
   // `image_url` is a raw storage key, so only the presigned `image` set is usable.
   const imageSrc = getImageUrl(data?.image, 'original')
   const links = byLanguage(data?.links, language)
-  // Prayer requests follow the stream the viewer is watching; with no stream,
-  // the page language.
-  const streamLanguages = videoLanguages(data?.youtube)
-  const prayerLanguage = toPrayerLanguage(
-    streamLanguages.length ? resolveVideoLanguage(streamLanguages, videoLanguage) : language,
-  )
 
   const formatDate = (iso: string) => format(parseISO(iso), 'PPP', { locale: dateLocale })
   const dateRange = data
@@ -255,139 +323,229 @@ const EventView = () => {
       (data.timezone ? ` (${data.timezone})` : '')
 
   return (
-    <main className="max-w-[720px] lg:max-w-[1120px] mx-auto flex flex-col gap-4 pb-10">
-      <Header />
+    <>
+      {/* Measures where the viewer's screen falls inside the frame. Fixed to
+          the frame, never moved, invisible and untouchable. */}
+      <div
+        ref={frameRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10"
+      />
 
-      {isLoading && (
-        <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
-      )}
+      {/**
+       * An app shell, not a page that grows: exactly the height it is given,
+       * with the content scrolling inside it, so the tab bar is its bottom
+       * row rather than something pinned to a page of unknown length.
+       *
+       * `100dvh` is that height — the frame's, embedded, or the window's
+       * standing alone. Where the host gives the frame a flat height taller
+       * than the screen, though, `100dvh` is taller than the screen too, and
+       * the bottom row is below the fold with no way to scroll to it: the
+       * host page scrolls, not this one. `useVisibleFrame` reports which
+       * slice of the frame is really on screen, and the shell takes exactly
+       * that, following it as the host scrolls. The frame's own box clips the
+       * result, so the app slides away with the frame at either end.
+       */}
+      <main
+        style={visible ? { top: visible.top, height: visible.height } : undefined}
+        className="fixed inset-x-0 top-0 max-w-[720px] lg:max-w-[1120px] mx-auto flex h-[100dvh] flex-col overflow-hidden bg-background"
+      >
+        <RequestWordingProvider
+          value={wordingForTradition(data?.group_tradition?.code)}
+        >
+          <Header />
 
-      {error && (
-        <div className="px-4 py-8">
-          <ErrorState error={error as Error} />
-        </div>
-      )}
+          {/* The one scrolling region: `min-h-0` so it yields to the bar below
+              instead of pushing it off the shell. */}
+          <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+            {isLoading && (
+              <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
+            )}
 
-      {data && (
-        // Desktop: details left, prayer requests in a sticky sidebar on the right.
-        // Mobile: a single column, prayer requests after the details.
-        <div className="px-4 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <section className="flex flex-col gap-6">
-          {/* The live video takes the top spot; the event image is the fallback. */}
-          {data.youtube?.length ? (
-            <LiveVideo
-              eventId={data.id}
-              videos={data.youtube}
-              selectedLanguage={videoLanguage}
-              onLanguageChange={setVideoLanguage}
-            />
-          ) : imageSrc && (
-            <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
-              <img
-                src={imageSrc}
-                alt={meta?.name ?? ''}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
+            {error && (
+              <div className="px-4 py-8">
+                <ErrorState error={error as Error} />
+              </div>
+            )}
 
-          <div className="flex flex-col gap-3">
-            {data.group_name && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                {data.group_avatar_url && (
-                  <img
-                    src={data.group_avatar_url}
-                    alt=""
-                    className="h-6 w-6 rounded-full object-cover"
-                  />
+            {data && (
+            /* Desktop: details left, requests in a sticky sidebar on the right.
+               Mobile: one column, the panes switched from the bottom bar. */
+            <div className="px-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+              {/* The stream pane: the video and everything about the event.
+                  On a phone it is one of the three tabs; from `lg` up it is
+                  simply the left column. */}
+              <section
+                className={cn(
+                  'flex flex-col gap-6',
+                  tab !== 'live' && 'max-lg:hidden',
                 )}
-                <span>{data.group_name}</span>
-              </div>
-            )}
-
-            <h1 className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}>
-              {meta?.name}
-            </h1>
-
-            {meta?.description && (
-              <EventDescription text={meta.description} fontClass={fontClass} />
-            )}
-
-            {data.is_recurring && (
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="outline">{t('eventView.recurring')}</Badge>
-              </div>
-            )}
-
-            <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
-              <li className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span>{dateRange}</span>
-              </li>
-              {timeRange && (
-                <li className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span>{timeRange}</span>
-                </li>
-              )}
-              {data.location?.name && (
-                <li className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  {data.location.latitude != null && data.location.longitude != null ? (
-                    <a
-                      href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-4"
-                    >
-                      {data.location.name}
-                    </a>
-                  ) : (
-                    <span>{data.location.name}</span>
+              >
+                {/* The live video, which appears here and nowhere else; the
+                    event image is the fallback. */}
+                <div>
+                  {data.youtube?.length ? (
+                    <LiveVideo
+                      eventId={data.id}
+                      videos={data.youtube}
+                      selectedLanguage={videoLanguage}
+                      onLanguageChange={handleVideoLanguageChange}
+                      uiLanguage={language}
+                    />
+                  ) : imageSrc && (
+                    <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
+                      <img
+                        src={imageSrc}
+                        alt={meta?.name ?? ''}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                   )}
-                </li>
-              )}
-              {!!data.participant_count && (
-                <li className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                  <span>
-                    {t('eventView.participants', { count: data.participant_count })}
-                  </span>
-                </li>
-              )}
-            </ul>
+                </div>
+
+                <div className="flex flex-col gap-6">
+                  <div className="flex flex-col gap-3">
+                    {data.group_name && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        {data.group_avatar_url && (
+                          <img
+                            src={data.group_avatar_url}
+                            alt=""
+                            className="h-6 w-6 rounded-full object-cover"
+                          />
+                        )}
+                        <span>{data.group_name}</span>
+                      </div>
+                    )}
+
+                    <h1
+                      lang={metaLang}
+                      className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
+                    >
+                      {meta?.name}
+                    </h1>
+
+                    {meta?.description && (
+                      <EventDescription
+                        text={meta.description}
+                        fontClass={fontClass}
+                        lang={metaLang}
+                      />
+                    )}
+
+                    {data.is_recurring && (
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant="outline">{t('eventView.recurring')}</Badge>
+                      </div>
+                    )}
+
+                    <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
+                      <li className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span>{dateRange}</span>
+                      </li>
+                      {timeRange && (
+                        <li className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          <span>{timeRange}</span>
+                        </li>
+                      )}
+                      {data.location?.name && (
+                        <li className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-muted-foreground" />
+                          {data.location.latitude != null && data.location.longitude != null ? (
+                            <a
+                              href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline underline-offset-4"
+                            >
+                              {data.location.name}
+                            </a>
+                          ) : (
+                            <span>{data.location.name}</span>
+                          )}
+                        </li>
+                      )}
+                      {!!data.participant_count && (
+                        <li className="flex items-center gap-2">
+                          <Users className="h-4 w-4 text-muted-foreground" />
+                          <span>
+                            {t('eventView.participants', { count: data.participant_count })}
+                          </span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+
+                  {links.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <h2 className="text-lg font-medium text-[#3D3D3A]">
+                        {t('eventView.links')}
+                      </h2>
+                      {links.map((link) => (
+                        <a
+                          key={link.id}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
+                        >
+                          <ExternalLink className="h-4 w-4 shrink-0" />
+                          {link.label ?? link.url}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* The space's own posts, under the event itself. */}
+                <SpacePosts groupId={data.group_id} groupName={data.group_name} />
+              </section>
+
+              {/* Prayer or paritta requests, whichever the space's tradition
+                  asks for. */}
+              <aside
+                className={cn(
+                  'lg:sticky lg:top-6',
+                  tab !== 'paritta' && 'max-lg:hidden',
+                )}
+              >
+                <PrayerRequests eventId={data.id} language={prayerLanguage} />
+              </aside>
+
+              {/* The way into the app: a pane on a phone, and nothing at all
+                  on a wide screen, where this page is not the only way in. */}
+              <div className={cn('lg:hidden', tab !== 'app' && 'max-lg:hidden')}>
+                <InAppPane
+                  eventId={data.id}
+                  spaceName={data.group_name}
+                  avatarUrl={data.group_avatar_url}
+                />
+              </div>
+            </div>
+            )}
           </div>
 
-          {links.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h2 className="text-lg font-medium text-[#3D3D3A]">
-                {t('eventView.links')}
-              </h2>
-              {links.map((link) => (
-                <a
-                  key={link.id}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
-                >
-                  <ExternalLink className="h-4 w-4 shrink-0" />
-                  {link.label ?? link.url}
-                </a>
-              ))}
-            </div>
+          {/* Outside the scroll region: in the shell's flow, so it sits at the
+              bottom of the shell whatever the content does. */}
+          {data && (
+            <EventBottomNav
+              tab={tab}
+              onTabChange={(next) => {
+                if (next !== tab) {
+                  track('event_tab_open', { event_id: data?.id, tab: next })
+                }
+                setTab(next)
+              }}
+              avatarUrl={data.group_avatar_url}
+              spaceName={data.group_name}
+            />
           )}
-
-          {/* The space's own posts, below the event itself. */}
-          <SpacePosts groupId={data.group_id} groupName={data.group_name} />
-        </section>
-
-        <aside className="lg:sticky lg:top-6">
-          <PrayerRequests eventId={data.id} language={prayerLanguage} />
-        </aside>
-        </div>
-      )}
-    </main>
+          {data && <EventShareButton eventId={data.id} title={meta?.name} />}
+        </RequestWordingProvider>
+      </main>
+    </>
   )
 }
 
