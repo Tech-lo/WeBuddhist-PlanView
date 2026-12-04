@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -72,6 +73,7 @@ function ChantSheet({
   onRequireIdentity,
   hasIdentity,
   mantraText,
+  bottomNav,
 }: {
   eventId: string
   collectionId: string
@@ -85,6 +87,12 @@ function ChantSheet({
   /** The words that float up on a Sādhu — the event's own, else the
    * built-in one for the UI language. */
   mantraText: string
+  /**
+   * The page's own foot bar, kept under the paritta list: the sheet covers
+   * the page, and a list with no way off it is a dead end. The player puts
+   * its own controls there instead, so it is not drawn with them.
+   */
+  bottomNav?: ReactNode
 }) {
   const t = useWordedT()
   const requestIds = useMemo(() => requests.map((r) => r.id), [requests])
@@ -502,6 +510,8 @@ function ChantSheet({
           })}
         </ul>
       </div>
+
+      {bottomNav}
     </div>
   )
 }

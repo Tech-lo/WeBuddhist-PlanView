@@ -461,6 +461,19 @@ const EventView = () => {
     setChantSelection(new Map())
   }
 
+  /**
+   * Switching panes from the foot bar, wherever it is drawn. The paritta
+   * sheet is drawn over the page with the bar beneath it, so a tap there is
+   * also the way out of it - the same way out its own back arrow is.
+   */
+  const goToTab = (next: EventTab) => {
+    if (next !== tab) {
+      track('event_tab_open', { wb_event_id: eventId, tab: next })
+    }
+    setTab(next)
+    closeChant()
+  }
+
   // Pinned to the whole frame and never moved, so it measures the frame
   // rather than the shell that follows the measurement.
   const frameRef = useRef<HTMLDivElement>(null)
@@ -787,12 +800,7 @@ const EventView = () => {
 
               <EventBottomNav
                 tab={tab}
-                onTabChange={(next) => {
-                  if (next !== tab) {
-                    track('event_tab_open', { wb_event_id: data?.id, tab: next })
-                  }
-                  setTab(next)
-                }}
+                onTabChange={goToTab}
                 avatarUrl={data.group_avatar_url}
                 spaceName={data.group_name}
               />
@@ -810,6 +818,14 @@ const EventView = () => {
               mantraText={resolveMantraText()}
               onRequireIdentity={requireIdentity}
               onClose={closeChant}
+              bottomNav={
+                <EventBottomNav
+                  tab={tab}
+                  onTabChange={goToTab}
+                  avatarUrl={data.group_avatar_url}
+                  spaceName={data.group_name}
+                />
+              }
               onPrayersRecorded={() => {
                 queryClient.invalidateQueries({
                   queryKey: ['eventPrayerRequests', data.id],
