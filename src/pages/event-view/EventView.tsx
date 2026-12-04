@@ -140,31 +140,6 @@ function resolveVideoLanguage(
   return languages.includes('en') ? 'en' : languages[0]
 }
 
-/**
- * The stream the page will open on - the same one `LiveVideo` resolves to,
- * before the viewer has picked any - so the join cover plays what they are
- * about to watch rather than some other language of it.
- */
-function leadVideo(
-  videos: EventYoutube[] | undefined,
-  selected: string | undefined,
-  preferred: string,
-): EventYoutube | undefined {
-  const ordered = [...(videos ?? [])].sort(
-    (a, b) => a.display_order - b.display_order,
-  )
-  if (!ordered.length) return undefined
-  const language = resolveVideoLanguage(
-    videoLanguages(ordered),
-    selected,
-    preferred,
-  )
-  return (
-    ordered.find((video) => video.language.toLowerCase() === language) ??
-    ordered[0]
-  )
-}
-
 /** Prayer requests are translated into every site language; the backend reads
  * a code it has no translations for as English. */
 function toPrayerLanguage(language: string | undefined): PrayerLanguage {
@@ -841,7 +816,6 @@ const EventView = () => {
             <JoinEventOverlay
               title={meta?.name}
               subtitle={[dateRange, timeRange].filter(Boolean).join(' · ')}
-              videoUrl={leadVideo(data.youtube, videoLanguage, language)?.url}
               image={data.image}
               groupAvatarUrl={data.group_avatar_url}
               groupName={data.group_name}

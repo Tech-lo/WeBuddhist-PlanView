@@ -1,7 +1,5 @@
-import { useState } from 'react'
 import { Play } from 'lucide-react'
 import { getImageUrl, type ImageSet } from '@/types/image'
-import { extractYouTubeId } from '@/lib/utils'
 import { useWordedT } from './request-wording'
 
 /**
@@ -12,20 +10,14 @@ import { useWordedT } from './request-wording'
  * to be in the room. It opens on every visit, and stands aside for the rest
  * of it.
  *
- * The ceremony is already running behind it: the stream itself plays as the
- * backdrop, blurred past reading, so the cover is a frosted window onto the
- * room rather than a picture of it. An event with no stream to show keeps
- * its own image there instead.
- *
- * Both are running from the moment the page loads, silently, as browsers
- * only let a page start a video that way. The press is the gesture they
- * were waiting for: the cover stands aside and the stream behind it comes
+ * The stream is already running behind it from the moment the page loads,
+ * silently, as browsers only let a page start a video that way. The press is
+ * the gesture it was waiting for: the cover stands aside and the stream comes
  * up out loud, already playing, with nothing to buffer.
  */
 export default function JoinEventOverlay({
   title,
   subtitle,
-  videoUrl,
   image,
   groupAvatarUrl,
   groupName,
@@ -36,8 +28,6 @@ export default function JoinEventOverlay({
   title: string | undefined
   /** The date line, so the viewer knows what they are joining. */
   subtitle: string
-  /** The stream the page will open on, played blurred behind the cover. */
-  videoUrl?: string | null
   image: ImageSet | null | undefined
   groupAvatarUrl?: string | null
   groupName?: string | null
@@ -47,15 +37,6 @@ export default function JoinEventOverlay({
 }) {
   const t = useWordedT()
   const backdrop = getImageUrl(image, 'original')
-  // A stream the page cannot embed - a link to somewhere other than YouTube -
-  // leaves the event's own image as the backdrop, as before, and so does a
-  // viewer who has asked for less movement: a screen of it, behind what they
-  // are trying to read, is the loudest motion the page has. Read once, as
-  // the answer cannot change under a cover this short-lived.
-  const stillness = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-  )[0]
-  const videoId = videoUrl && !stillness ? extractYouTubeId(videoUrl) : null
 
   return (
     <div
@@ -68,38 +49,18 @@ export default function JoinEventOverlay({
       // happens to be rendered inside.
       className="fixed inset-0 z-50 flex h-[100dvh] w-[100dvw] flex-col items-center justify-center overflow-hidden bg-[#1b1714] px-6 text-center"
     >
-      {/* The backdrop: the stream where there is one, the event's image
-          otherwise, both dimmed far enough to hold white text at any
-          exposure — these are photographs, not art directed for this.
-
-          The frame is sized to cover the screen the way `object-cover` would,
-          which an iframe cannot do on its own: 16:9 taken from whichever side
-          is the binding one, and never less than the screen. */}
-      {videoId ? (
+      {/* The event's own image, dimmed far enough to hold white text at any
+          exposure — these are photographs, not art directed for this. */}
+      {backdrop && (
         <>
-          <iframe
-            // Silent, bare and untouchable: it is wallpaper, not a player.
-            src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&controls=0&playsinline=1&disablekb=1&fs=0&rel=0&iv_load_policy=3&modestbranding=1`}
-            title=""
+          <img
+            src={backdrop}
+            alt=""
             aria-hidden
-            tabIndex={-1}
-            allow="autoplay; encrypted-media"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2 scale-110 border-0 blur-md"
+            className="absolute inset-0 h-full w-full scale-110 object-cover blur-sm"
           />
           <div aria-hidden className="absolute inset-0 bg-[#1b1714]/75" />
         </>
-      ) : (
-        backdrop && (
-          <>
-            <img
-              src={backdrop}
-              alt=""
-              aria-hidden
-              className="absolute inset-0 h-full w-full scale-110 object-cover blur-sm"
-            />
-            <div aria-hidden className="absolute inset-0 bg-[#1b1714]/75" />
-          </>
-        )
       )}
 
       {/* Scrolls within the screen rather than being clipped by it: on a
