@@ -6,25 +6,25 @@ import { useWordedT } from './request-wording'
 export type EventTab = 'paritta' | 'live' | 'app'
 
 /**
- * Añjali — palms together. Lucide has no such icon, and this bar asks for the
- * gesture the requests are made with, so it is drawn here: two mirrored palms
- * meeting on the centre line, fingertips up.
+ * Añjali — palms together, the gesture the requests are made with.
+ *
+ * The same drawing the mobile app shows (Phosphor Icons' `hands-praying`,
+ * regular weight, MIT): the app uses the Phosphor font, which the web has no
+ * dependency on, so the glyph is inlined here and the two stay in step.
+ *
+ * Phosphor's outline weight is a filled shape, not a stroke, so this takes
+ * `currentColor` as its fill and carries no stroke of its own.
  */
 export function AnjaliIcon({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
+      fillRule="evenodd"
       aria-hidden="true"
       className={className}
     >
-      <path d="M12 3.5c-1.6 2-2.7 4-3.3 6.1-.5 1.8-.6 3.3-.4 4.7.1.9.4 1.7.8 2.4l2.9 3.8" />
-      <path d="M12 3.5c1.6 2 2.7 4 3.3 6.1.5 1.8.6 3.3.4 4.7-.1.9-.4 1.7-.8 2.4l-2.9 3.8" />
-      <path d="M8.1 14.3 6 16.4c-.5.5-.6 1.3-.2 1.9l1.8 2.4M15.9 14.3l2.1 2.1c.5.5.6 1.3.2 1.9l-1.8 2.4" />
+      <path d="M21.25 16.83 18.12 13.7 14.97 3.34Q14.8 2.75 14.31 2.38Q13.81 2.0 13.19 2.0Q12.84 2.0 12.54 2.12Q12.24 2.24 12.0 2.43Q11.76 2.24 11.46 2.12Q11.16 2.0 10.81 2.0Q10.19 2.0 9.69 2.38Q9.2 2.75 9.03 3.31V3.34L5.88 13.7L2.75 16.83Q2.56 17.02 2.45 17.27Q2.34 17.52 2.34 17.8Q2.34 18.08 2.45 18.34Q2.56 18.59 2.75 18.77L5.56 21.59Q5.75 21.78 6.0 21.89Q6.25 22.0 6.55 22.0Q6.83 22.0 7.08 21.89Q7.32 21.78 7.52 21.59L11.68 17.43Q11.76 17.34 11.84 17.26Q11.91 17.17 12.0 17.06Q12.09 17.17 12.16 17.26Q12.24 17.34 12.32 17.43L16.48 21.59Q16.68 21.78 16.92 21.89Q17.17 22.0 17.45 22.0Q17.75 22.0 18.0 21.89Q18.25 21.78 18.44 21.59L21.25 18.79Q21.44 18.59 21.55 18.35Q21.66 18.1 21.66 17.8Q21.66 17.52 21.55 17.27Q21.44 17.02 21.25 16.83ZM6.55 20.62 3.72 17.8 4.82 16.72 7.65 19.52ZM11.31 15.0Q11.31 15.0 11.31 15.0Q11.31 15.0 11.31 15.0Q11.31 15.43 11.15 15.8Q10.99 16.18 10.71 16.46L8.62 18.55L5.79 15.73L6.98 14.56Q7.02 14.5 7.06 14.42Q7.11 14.35 7.15 14.28V14.26L10.34 3.72Q10.38 3.57 10.51 3.47Q10.64 3.36 10.81 3.36Q11.01 3.36 11.16 3.51Q11.31 3.66 11.31 3.88Q11.31 3.88 11.31 3.88Q11.31 3.88 11.31 3.88ZM13.29 16.46Q13.01 16.18 12.85 15.8Q12.69 15.43 12.69 15.0Q12.69 15.0 12.69 15.0Q12.69 15.0 12.69 15.0V3.88Q12.69 3.66 12.84 3.52Q12.99 3.38 13.19 3.38Q13.36 3.38 13.49 3.48Q13.62 3.57 13.66 3.72L16.85 14.26Q16.87 14.35 16.92 14.42Q16.98 14.5 17.02 14.56L18.27 15.79L15.41 18.55ZM17.45 20.62 16.38 19.54 19.26 16.78 20.28 17.8Z" />
     </svg>
   )
 }

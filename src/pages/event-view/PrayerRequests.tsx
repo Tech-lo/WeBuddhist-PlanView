@@ -27,7 +27,11 @@ import type {
 import IdentityDialog from './IdentityDialog'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { useWordedT, type WordedT } from './request-wording'
-import { intentionGradient, intentionTextColor } from './intentions'
+import {
+  intentionGradient,
+  intentionTextColor,
+  useIntentionText,
+} from './intentions'
 
 type Origin = { x: number; y: number }
 
@@ -254,6 +258,7 @@ function PrayerRequestItem({
 }) {
   const t = useWordedT()
   const dateLocale = useDateLocale()
+  const intentionText = useIntentionText()
   const [showOriginal, setShowOriginal] = useState(false)
   const name = request.sender_name || t('prayerRequests.anonymous')
   const myCount = request.my_prayer_count ?? 0
@@ -324,7 +329,7 @@ function PrayerRequestItem({
             className="w-fit rounded-full bg-white/70 px-2 py-0.5 text-xs font-medium"
             style={{ color: intentionTextColor(request.intention.color) }}
           >
-            {request.intention.label}
+            {intentionText(request.intention).label}
           </span>
         )}
 
@@ -441,6 +446,7 @@ function Composer({
   onPosted: (request: PrayerRequest) => void
 }) {
   const t = useWordedT()
+  const intentionText = useIntentionText()
   const { hasIdentity, guest } = useAuth()
   const [body, setBody] = useState('')
   const [intention, setIntention] = useState(NO_INTENTION)
@@ -520,26 +526,27 @@ function Composer({
           <legend className="pb-1 text-sm font-medium text-[#222222]">
             {t('prayerRequests.chooseIntention')}
           </legend>
-          {/* Five to a row, so the whole choice is on screen at once and
-              nobody has to scroll to find the one they came for. Fixed
-              columns rather than wrapping: equal widths keep the discs on a
-              grid, and a sixth intention starts a second row of five. */}
+          {/* Six to a row, so the six intentions of the spec all sit on one
+              line and nobody has to scroll to find the one they came for.
+              Fixed columns rather than wrapping: equal widths keep the discs
+              on a grid, and a seventh intention starts a second row of six. */}
           <div
             role="radiogroup"
             aria-label={t('prayerRequests.chooseIntention')}
-            className="grid grid-cols-5 gap-x-1 gap-y-3"
+            className="grid grid-cols-6 gap-x-1 gap-y-3"
           >
             {[...intentionOptions]
               .sort((a, b) => a.display_order - b.display_order)
               .map((option) => {
                 const on = intention === option.slug
+                const { label, description } = intentionText(option)
                 return (
                   <button
                     key={option.slug}
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    title={option.description || option.label}
+                    title={description || label}
                     onClick={() => setIntention(on ? NO_INTENTION : option.slug)}
                     className="flex w-full min-w-0 flex-col items-center gap-1"
                   >
@@ -554,11 +561,11 @@ function Composer({
                     />
                     <span
                       // Two lines if a name needs them: a column is narrow
-                      // at five across, and clipping "Safe birth" would hide
+                      // at six across, and clipping "Safe birth" would hide
                       // which intention it is.
                       //
                       // Lowercased for display only, so the row reads as a
-                      // quiet set of words under the discs rather than five
+                      // quiet set of words under the discs rather than six
                       // capitalised nouns. The catalog keeps its own casing
                       // ("Peace", "Healing"), which the app and Studio still
                       // show; caseless scripts (Tibetan, Chinese) are
@@ -568,7 +575,7 @@ function Composer({
                         on ? 'font-semibold text-[#222222]' : 'text-[#6b6560]',
                       )}
                     >
-                      {option.label}
+                      {label}
                     </span>
                   </button>
                 )

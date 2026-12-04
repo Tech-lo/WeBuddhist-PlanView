@@ -67,28 +67,28 @@ async function copyText(text: string): Promise<boolean> {
  * field for the viewer to copy by hand. The last one is what makes the button
  * do something on a host that grants no permissions at all.
  *
- * On narrow screens it sits above the bottom tab bar instead of on top of it.
+ * It always sits above the bottom bar, never over it: rendered as the last
+ * child of the shell's bottom stack and anchored to the top of it with
+ * `bottom-full`, so it clears whatever that stack happens to be — the nav
+ * alone, the nav with the "Chant for N requests" bar above it, and the nav
+ * plus whatever the device's safe-area inset adds. A fixed offset from the
+ * shell's foot cannot cover all three, which is how it ended up on top of
+ * the nav.
+ *
  * Palette as the WeBuddhist web app has it: Ink on white, a Rice Paper border
  * and the same tint on hover — no accent colour, the confirmation included.
  *
- * Positioned against the shell (`absolute`), not the frame (`fixed`): in an
+ * Positioned against the stack (`absolute`), not the frame (`fixed`): in an
  * oversized embed the shell follows the part of the frame on screen, and a
  * frame-fixed button would be left behind at the bottom of the frame, out of
- * sight. The shell is `position: fixed`, so it is the containing block.
+ * sight.
  */
 function EventShareButton({
   eventId,
   title,
-  lifted = false,
 }: {
   eventId?: string
   title?: string
-  /**
-   * The "Chant for N requests" bar is showing in the shell's flow, so the
-   * button has to clear it as well as the nav. The bar is only ever there
-   * while something is selected, which is why this is not a fixed offset.
-   */
-  lifted?: boolean
 }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
@@ -137,10 +137,10 @@ function EventShareButton({
 
   return (
     <div
-      className={cn(
-        'absolute right-4 z-50 flex flex-col items-end gap-2',
-        lifted ? 'bottom-40 lg:bottom-28' : 'bottom-20 lg:bottom-6',
-      )}
+      // `bottom-full`: the foot of this column is the top edge of the bottom
+      // stack, so the button rides whatever height that stack has, and the
+      // margin is the only gap to keep.
+      className="absolute bottom-full right-4 mb-4 z-50 flex flex-col items-end gap-2"
     >
       {manualUrl && (
         <div className="flex w-[min(20rem,calc(100vw-2rem))] items-center gap-2 rounded-xl border border-[#f0e4d2] bg-white p-2 shadow-[0_4px_16px_rgba(16,37,68,0.12)]">

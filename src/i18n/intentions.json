@@ -1,0 +1,548 @@
+{
+  "metta": {
+    "en": {
+      "label": "Metta",
+      "description": "A good wish for all beings"
+    },
+    "bo": {
+      "label": "བྱམས་པ།",
+      "description": "སེམས་ཅན་ཐམས་ཅད་ལ་སྨོན་ལམ་བཟང་པོ།"
+    },
+    "zh": {
+      "label": "慈心",
+      "description": "为一切众生祈愿安乐"
+    },
+    "hi": {
+      "label": "मैत्री",
+      "description": "सभी प्राणियों के लिए शुभकामना"
+    },
+    "ne": {
+      "label": "मैत्री",
+      "description": "सबै प्राणीका लागि शुभकामना"
+    },
+    "mn": {
+      "label": "Асрал хайр",
+      "description": "Бүх амьтанд сайн сайхныг хүсэх"
+    },
+    "th": {
+      "label": "เมตตา",
+      "description": "คำอธิษฐานดีงามแก่สรรพสัตว์"
+    },
+    "my": {
+      "label": "မေတ္တာ",
+      "description": "သတ္တဝါအားလုံးအတွက် ဆုမွန်ကောင်း"
+    },
+    "vi": {
+      "label": "Từ tâm",
+      "description": "Lời nguyện lành cho tất cả chúng sinh"
+    },
+    "mr": {
+      "label": "मैत्री",
+      "description": "सर्व प्राणिमात्रांसाठी शुभेच्छा"
+    }
+  },
+  "health": {
+    "en": {
+      "label": "Health",
+      "description": "For an illness, surgery or recovery"
+    },
+    "bo": {
+      "label": "བདེ་ཐང་།",
+      "description": "ན་ཚ་དང་། གཤག་བཅོས། ནད་སོས་པའི་ཆེད།"
+    },
+    "zh": {
+      "label": "健康",
+      "description": "为疾病、手术或康复"
+    },
+    "hi": {
+      "label": "स्वास्थ्य",
+      "description": "बीमारी, शल्यक्रिया या स्वास्थ्य-लाभ के लिए"
+    },
+    "ne": {
+      "label": "स्वास्थ्य",
+      "description": "रोग, शल्यक्रिया वा निको हुनका लागि"
+    },
+    "mn": {
+      "label": "Эрүүл мэнд",
+      "description": "Өвчин, хагалгаа, эдгэрэлтийн төлөө"
+    },
+    "th": {
+      "label": "สุขภาพ",
+      "description": "เพื่อความเจ็บป่วย การผ่าตัด หรือการฟื้นตัว"
+    },
+    "my": {
+      "label": "ကျန်းမာရေး",
+      "description": "ဖျားနာမှု၊ ခွဲစိတ်မှု၊ ပြန်လည်သက်သာမှုအတွက်"
+    },
+    "vi": {
+      "label": "Sức khỏe",
+      "description": "Cho bệnh tật, phẫu thuật hoặc hồi phục"
+    },
+    "mr": {
+      "label": "आरोग्य",
+      "description": "आजार, शस्त्रक्रिया किंवा बरे होण्यासाठी"
+    }
+  },
+  "protection": {
+    "en": {
+      "label": "Protection",
+      "description": "For travel, danger or fear, and for removing obstacles"
+    },
+    "bo": {
+      "label": "སྲུང་སྐྱོབ།",
+      "description": "འགྲུལ་བཞུད་དང་། ཉེན་ཁ། འཇིགས་སྣང་། བར་ཆད་སེལ་བའི་ཆེད།"
+    },
+    "zh": {
+      "label": "护佑",
+      "description": "为旅行、危难、恐惧，以及消除障碍"
+    },
+    "hi": {
+      "label": "रक्षा",
+      "description": "यात्रा, संकट या भय के लिए, और बाधाएँ दूर करने के लिए"
+    },
+    "ne": {
+      "label": "रक्षा",
+      "description": "यात्रा, जोखिम वा भयका लागि, र बाधा हटाउन"
+    },
+    "mn": {
+      "label": "Хамгаалал",
+      "description": "Аян зам, аюул, айдсын төлөө, саад тотгорыг арилгахын тулд"
+    },
+    "th": {
+      "label": "คุ้มครอง",
+      "description": "เพื่อการเดินทาง ภัยอันตราย ความกลัว และการขจัดอุปสรรค"
+    },
+    "my": {
+      "label": "ကာကွယ်မှု",
+      "description": "ခရီးသွားမှု၊ အန္တရာယ်၊ ကြောက်ရွံ့မှုနှင့် အဟန့်အတားများ ဖယ်ရှားရန်"
+    },
+    "vi": {
+      "label": "Hộ trì",
+      "description": "Cho chuyến đi, hiểm nguy, sợ hãi và việc trừ chướng ngại"
+    },
+    "mr": {
+      "label": "रक्षण",
+      "description": "प्रवास, संकट, भीती आणि अडथळे दूर होण्यासाठी"
+    }
+  },
+  "prosperity": {
+    "en": {
+      "label": "Prosperity",
+      "description": "For work, business, studies or exams"
+    },
+    "bo": {
+      "label": "དཔལ་འབྱོར།",
+      "description": "ལས་ཀ་དང་། ཚོང་ལས། སློབ་སྦྱོང་། རྒྱུགས་སྤྲོད་ཀྱི་ཆེད།"
+    },
+    "zh": {
+      "label": "顺遂",
+      "description": "为工作、事业、学业或考试"
+    },
+    "hi": {
+      "label": "समृद्धि",
+      "description": "काम, व्यवसाय, पढ़ाई या परीक्षा के लिए"
+    },
+    "ne": {
+      "label": "समृद्धि",
+      "description": "काम, व्यापार, पढाइ वा परीक्षाका लागि"
+    },
+    "mn": {
+      "label": "Хөгжил цэцэглэлт",
+      "description": "Ажил, бизнес, хичээл, шалгалтын төлөө"
+    },
+    "th": {
+      "label": "ความเจริญ",
+      "description": "เพื่อการงาน ธุรกิจ การเรียน หรือการสอบ"
+    },
+    "my": {
+      "label": "ကြီးပွားမှု",
+      "description": "အလုပ်၊ စီးပွားရေး၊ ပညာရေး၊ စာမေးပွဲအတွက်"
+    },
+    "vi": {
+      "label": "Thịnh vượng",
+      "description": "Cho công việc, kinh doanh, học tập hoặc thi cử"
+    },
+    "mr": {
+      "label": "समृद्धी",
+      "description": "काम, व्यवसाय, अभ्यास किंवा परीक्षेसाठी"
+    }
+  },
+  "blessings": {
+    "en": {
+      "label": "Blessings",
+      "description": "For a new home, wedding, birth or birthday"
+    },
+    "bo": {
+      "label": "བཀྲ་ཤིས་བདེ་ལེགས།",
+      "description": "ཁང་པ་གསར་པ་དང་། གཉེན་སྒྲིག། བུ་བཙས། སྐྱེས་སྐར་གྱི་ཆེད།"
+    },
+    "zh": {
+      "label": "祝福",
+      "description": "为新居、婚礼、新生或生日"
+    },
+    "hi": {
+      "label": "मंगल कामना",
+      "description": "नए घर, विवाह, जन्म या जन्मदिन के लिए"
+    },
+    "ne": {
+      "label": "मङ्गल कामना",
+      "description": "नयाँ घर, विवाह, जन्म वा जन्मदिनका लागि"
+    },
+    "mn": {
+      "label": "Адис",
+      "description": "Шинэ гэр, хурим, хүүхэд төрөх, төрсөн өдрийн төлөө"
+    },
+    "th": {
+      "label": "มงคล",
+      "description": "เพื่อบ้านใหม่ งานแต่งงาน การเกิด หรือวันเกิด"
+    },
+    "my": {
+      "label": "မင်္ဂလာ",
+      "description": "အိမ်သစ်၊ မင်္ဂလာဆောင်၊ မွေးဖွားမှု၊ မွေးနေ့အတွက်"
+    },
+    "vi": {
+      "label": "Phúc lành",
+      "description": "Cho nhà mới, lễ cưới, sinh nở hoặc sinh nhật"
+    },
+    "mr": {
+      "label": "मंगल कामना",
+      "description": "नवीन घर, विवाह, जन्म किंवा वाढदिवसासाठी"
+    }
+  },
+  "deceased": {
+    "en": {
+      "label": "Deceased",
+      "description": "For a relative who has passed away"
+    },
+    "bo": {
+      "label": "གཤིན་པོ།",
+      "description": "འདས་གྲོངས་སུ་ཕྱིན་པའི་ཉེ་དུའི་ཆེད།"
+    },
+    "zh": {
+      "label": "追思",
+      "description": "为已故的亲人"
+    },
+    "hi": {
+      "label": "दिवंगत",
+      "description": "दिवंगत परिजन के लिए"
+    },
+    "ne": {
+      "label": "दिवंगत",
+      "description": "दिवंगत आफन्तका लागि"
+    },
+    "mn": {
+      "label": "Талийгаач",
+      "description": "Насан өөд болсон хамаатны төлөө"
+    },
+    "th": {
+      "label": "ผู้ล่วงลับ",
+      "description": "เพื่อญาติผู้ล่วงลับ"
+    },
+    "my": {
+      "label": "ကွယ်လွန်သူ",
+      "description": "ကွယ်လွန်သွားသော ဆွေမျိုးအတွက်"
+    },
+    "vi": {
+      "label": "Người đã mất",
+      "description": "Cho thân nhân đã qua đời"
+    },
+    "mr": {
+      "label": "दिवंगत",
+      "description": "दिवंगत नातेवाइकांसाठी"
+    }
+  },
+  "peace": {
+    "en": {
+      "label": "Peace",
+      "description": "Calm, clarity, a peaceful passing, rest for those who have died"
+    },
+    "bo": {
+      "label": "ཞི་བདེ།",
+      "description": "སེམས་ཞི་བདེ་དང་། གསལ་ཐིག། ཞི་བའི་ངང་འདས་པ། གཤིན་པོའི་ངལ་གསོ།"
+    },
+    "zh": {
+      "label": "安宁",
+      "description": "平静、清明、安然离世、亡者安息"
+    },
+    "hi": {
+      "label": "शांति",
+      "description": "शांति, स्पष्टता, शांतिपूर्ण प्रयाण, दिवंगतों को विश्राम"
+    },
+    "ne": {
+      "label": "शान्ति",
+      "description": "शान्ति, स्पष्टता, शान्तिपूर्ण प्रयाण, दिवंगतलाई विश्राम"
+    },
+    "mn": {
+      "label": "Амар амгалан",
+      "description": "Тайван байдал, тунгалаг ухаан, амар тайван өнгөрөх, талийгаачдын амралт"
+    },
+    "th": {
+      "label": "ความสงบ",
+      "description": "ความสงบ ความกระจ่าง การจากไปอย่างสงบ และความสงบของผู้ล่วงลับ"
+    },
+    "my": {
+      "label": "ငြိမ်းချမ်းမှု",
+      "description": "စိတ်ငြိမ်းချမ်းမှု၊ ကြည်လင်မှု၊ ငြိမ်းချမ်းစွာ ကွယ်လွန်မှု၊ ကွယ်လွန်သူများအတွက် ငြိမ်းအေးမှု"
+    },
+    "vi": {
+      "label": "An lạc",
+      "description": "Bình an, sáng suốt, ra đi an lành, siêu thoát cho người đã mất"
+    },
+    "mr": {
+      "label": "शांती",
+      "description": "शांतता, स्पष्टता, शांत प्रयाण, दिवंगतांना विश्रांती"
+    }
+  },
+  "healing": {
+    "en": {
+      "label": "Healing",
+      "description": "Recovery from illness, emotional healing, calm after conflict"
+    },
+    "bo": {
+      "label": "ནད་གསོ།",
+      "description": "ན་ཚ་དྲག་སྐྱེད་དང་། སེམས་ཁམས་གསོ་བ། འགལ་ཟླ་རྗེས་ཀྱི་ཞི་བདེ།"
+    },
+    "zh": {
+      "label": "疗愈",
+      "description": "病体康复、心灵疗愈、冲突后的平和"
+    },
+    "hi": {
+      "label": "उपचार",
+      "description": "रोग से स्वस्थ होना, भावनात्मक उपचार, कलह के बाद शांति"
+    },
+    "ne": {
+      "label": "उपचार",
+      "description": "रोगबाट निको हुनु, भावनात्मक उपचार, कलहपछिको शान्ति"
+    },
+    "mn": {
+      "label": "Эдгэрэл",
+      "description": "Өвчнөөс эдгэрэх, сэтгэлийн эдгэрэл, зөрчлийн дараах тайван"
+    },
+    "th": {
+      "label": "การเยียวยา",
+      "description": "การหายจากโรค การเยียวยาจิตใจ ความสงบหลังความขัดแย้ง"
+    },
+    "my": {
+      "label": "ကုသမှု",
+      "description": "ဖျားနာမှုမှ သက်သာမှု၊ စိတ်ပိုင်းဆိုင်ရာ ကုသမှု၊ အချင်းပွားမှုအလွန် ငြိမ်းချမ်းမှု"
+    },
+    "vi": {
+      "label": "Chữa lành",
+      "description": "Khỏi bệnh, chữa lành tâm, bình an sau xung đột"
+    },
+    "mr": {
+      "label": "उपचार",
+      "description": "आजारातून बरे होणे, भावनिक उपचार, कलहानंतरची शांती"
+    }
+  },
+  "abundance": {
+    "en": {
+      "label": "Abundance",
+      "description": "Success, prosperity, a good job, things going well"
+    },
+    "bo": {
+      "label": "འབྱོར་པ།",
+      "description": "ལེགས་འགྲུབ་དང་། དཔལ་འབྱོར། ལས་ཀ་ཡག་པོ། དོན་དག་འགྲུབ་པ།"
+    },
+    "zh": {
+      "label": "丰盛",
+      "description": "成功、富足、好工作、事事顺遂"
+    },
+    "hi": {
+      "label": "वैभव",
+      "description": "सफलता, समृद्धि, अच्छा काम, सब कुछ ठीक चलना"
+    },
+    "ne": {
+      "label": "वैभव",
+      "description": "सफलता, समृद्धि, राम्रो काम, सबै कुरा ठीक हुनु"
+    },
+    "mn": {
+      "label": "Элбэг хишиг",
+      "description": "Амжилт, хөгжил цэцэглэлт, сайн ажил, бүхэн сайхан байх"
+    },
+    "th": {
+      "label": "ความอุดมสมบูรณ์",
+      "description": "ความสำเร็จ ความมั่งคั่ง การงานที่ดี และสิ่งต่าง ๆ ที่ราบรื่น"
+    },
+    "my": {
+      "label": "ပေါများကြွယ်ဝမှု",
+      "description": "အောင်မြင်မှု၊ ကြီးပွားမှု၊ ကောင်းသော အလုပ်၊ အဆင်ပြေမှု"
+    },
+    "vi": {
+      "label": "Sung túc",
+      "description": "Thành công, thịnh vượng, công việc tốt, mọi sự hanh thông"
+    },
+    "mr": {
+      "label": "वैभव",
+      "description": "यश, समृद्धी, चांगले काम, सर्व काही सुरळीत"
+    }
+  },
+  "love": {
+    "en": {
+      "label": "Love",
+      "description": "Relationships, family harmony, connection, compassion"
+    },
+    "bo": {
+      "label": "བརྩེ་བ།",
+      "description": "འབྲེལ་ལམ་དང་། ནང་མིའི་མཐུན་སྒྲིལ། མཛའ་འབྲེལ། སྙིང་རྗེ།"
+    },
+    "zh": {
+      "label": "爱",
+      "description": "关系、家庭和睦、连结、慈悲"
+    },
+    "hi": {
+      "label": "प्रेम",
+      "description": "संबंध, पारिवारिक सामंजस्य, जुड़ाव, करुणा"
+    },
+    "ne": {
+      "label": "प्रेम",
+      "description": "सम्बन्ध, पारिवारिक सद्भाव, आत्मीयता, करुणा"
+    },
+    "mn": {
+      "label": "Хайр",
+      "description": "Харилцаа, гэр бүлийн эв найрамдал, холбоо, нигүүлсэл"
+    },
+    "th": {
+      "label": "ความรัก",
+      "description": "ความสัมพันธ์ ความกลมเกลียวในครอบครัว ความผูกพัน ความกรุณา"
+    },
+    "my": {
+      "label": "ချစ်ခြင်းမေတ္တာ",
+      "description": "ဆက်ဆံရေး၊ မိသားစု သဟဇာတ၊ ချစ်ကြည်မှု၊ ကရုဏာ"
+    },
+    "vi": {
+      "label": "Tình thương",
+      "description": "Quan hệ, hòa thuận gia đình, gắn kết, lòng bi"
+    },
+    "mr": {
+      "label": "प्रेम",
+      "description": "नातेसंबंध, कौटुंबिक सौहार्द, जवळीक, करुणा"
+    }
+  },
+  "compassion": {
+    "en": {
+      "label": "Compassion",
+      "description": "For those who suffer, and for opening the heart to all beings"
+    },
+    "bo": {
+      "label": "སྙིང་རྗེ།",
+      "description": "སྡུག་བསྔལ་ཅན་གྱི་ཆེད་དང་། སེམས་ཅན་ཀུན་ལ་སེམས་ཁ་ཕྱེ་བའི་ཆེད།"
+    },
+    "zh": {
+      "label": "悲心",
+      "description": "为受苦的众生，并向一切有情敞开心怀"
+    },
+    "hi": {
+      "label": "करुणा",
+      "description": "दुःखियों के लिए, और सभी प्राणियों के प्रति हृदय खोलने के लिए"
+    },
+    "ne": {
+      "label": "करुणा",
+      "description": "दुःखीका लागि, र सबै प्राणीप्रति हृदय खोल्नका लागि"
+    },
+    "mn": {
+      "label": "Нигүүлсэл",
+      "description": "Зовж буй хүмүүсийн төлөө, бүх амьтанд сэтгэлээ нээхийн төлөө"
+    },
+    "th": {
+      "label": "ความกรุณา",
+      "description": "เพื่อผู้ที่กำลังทุกข์ และเพื่อเปิดใจต่อสรรพสัตว์"
+    },
+    "my": {
+      "label": "ကရုဏာ",
+      "description": "ဆင်းရဲနေသူများအတွက်နှင့် သတ္တဝါအားလုံးအပေါ် စိတ်ထားဖွင့်ရန်"
+    },
+    "vi": {
+      "label": "Tâm bi",
+      "description": "Cho những ai đang khổ đau, và để mở lòng với tất cả chúng sinh"
+    },
+    "mr": {
+      "label": "करुणा",
+      "description": "दुःखितांसाठी, आणि सर्व प्राणिमात्रांप्रती हृदय उघडण्यासाठी"
+    }
+  },
+  "gratitude": {
+    "en": {
+      "label": "Gratitude",
+      "description": "For blessings received, teachers, and the goodness in one's life"
+    },
+    "bo": {
+      "label": "བཀའ་དྲིན་དྲན་པ།",
+      "description": "ཐོབ་པའི་བྱིན་རླབས་དང་། བླ་མ་སློབ་དཔོན། ཚེ་སྲོག་གི་དགེ་མཚན་གྱི་ཆེད།"
+    },
+    "zh": {
+      "label": "感恩",
+      "description": "为所受的恩泽、师长，以及生命中的善好"
+    },
+    "hi": {
+      "label": "कृतज्ञता",
+      "description": "प्राप्त आशीर्वाद, गुरुजन, और जीवन के शुभ के लिए"
+    },
+    "ne": {
+      "label": "कृतज्ञता",
+      "description": "प्राप्त आशीर्वाद, गुरुजन, र जीवनको शुभका लागि"
+    },
+    "mn": {
+      "label": "Талархал",
+      "description": "Хүртсэн адис, багш нар, амьдралын сайн сайхны төлөө"
+    },
+    "th": {
+      "label": "ความกตัญญู",
+      "description": "เพื่อพระคุณที่ได้รับ ครูบาอาจารย์ และความดีงามในชีวิต"
+    },
+    "my": {
+      "label": "ကျေးဇူးသိတတ်မှု",
+      "description": "ရရှိခဲ့သော မင်္ဂလာများ၊ ဆရာသမားများ၊ ဘဝ၏ ကောင်းမြတ်မှုအတွက်"
+    },
+    "vi": {
+      "label": "Lòng biết ơn",
+      "description": "Cho phúc lành đã nhận, cho thầy tổ và những điều tốt lành trong đời"
+    },
+    "mr": {
+      "label": "कृतज्ञता",
+      "description": "मिळालेले आशीर्वाद, गुरुजन आणि जीवनातील चांगुलपणासाठी"
+    }
+  },
+  "dedication": {
+    "en": {
+      "label": "Dedication",
+      "description": "To dedicate merit for the benefit of others and for awakening"
+    },
+    "bo": {
+      "label": "བསྔོ་བ།",
+      "description": "དགེ་བ་གཞན་ཕན་དང་བྱང་ཆུབ་ཀྱི་ཆེད་དུ་བསྔོ་བ།"
+    },
+    "zh": {
+      "label": "回向",
+      "description": "将功德回向他人的利益与觉悟"
+    },
+    "hi": {
+      "label": "पुण्य समर्पण",
+      "description": "दूसरों के हित और बोधि के लिए पुण्य समर्पित करना"
+    },
+    "ne": {
+      "label": "पुण्य समर्पण",
+      "description": "अरूको हित र बोधिका लागि पुण्य समर्पण"
+    },
+    "mn": {
+      "label": "Буяныг зориулах",
+      "description": "Бусдын тус, гэгээрлийн төлөө буяныг зориулах"
+    },
+    "th": {
+      "label": "การอุทิศบุญ",
+      "description": "อุทิศบุญเพื่อประโยชน์ของผู้อื่นและเพื่อการตรัสรู้"
+    },
+    "my": {
+      "label": "ကုသိုလ်အမျှဝေ",
+      "description": "သူတစ်ပါး၏ အကျိုးနှင့် ဗောဓိဉာဏ်အတွက် ကုသိုလ်ကို အမျှဝေခြင်း"
+    },
+    "vi": {
+      "label": "Hồi hướng",
+      "description": "Hồi hướng công đức vì lợi ích của người khác và vì sự giác ngộ"
+    },
+    "mr": {
+      "label": "पुण्य समर्पण",
+      "description": "इतरांच्या हितासाठी आणि बोधीसाठी पुण्य समर्पण"
+    }
+  }
+}

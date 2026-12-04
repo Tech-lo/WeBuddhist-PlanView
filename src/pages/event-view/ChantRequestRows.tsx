@@ -3,7 +3,11 @@ import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
-import { intentionGradient, intentionTextColor } from './intentions'
+import {
+  intentionGradient,
+  intentionTextColor,
+  useIntentionText,
+} from './intentions'
 import { AnjaliIcon } from './EventBottomNav'
 import { useWordedT } from './request-wording'
 import type { PrayerRequest } from '@/types/prayer-request'
@@ -37,6 +41,7 @@ function ChantRequestRows({
 }) {
   const t = useWordedT()
   const dateLocale = useDateLocale()
+  const intentionText = useIntentionText()
   const [openId, setOpenId] = useState<string | null>(null)
 
   return (
@@ -99,7 +104,7 @@ function ChantRequestRows({
                             color: intentionTextColor(request.intention.color),
                           }}
                         >
-                          {request.intention.label}
+                          {intentionText(request.intention).label}
                         </span>
                       )}
                       {request.intention && request.created_at && (

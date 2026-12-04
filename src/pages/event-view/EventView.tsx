@@ -610,51 +610,55 @@ const EventView = () => {
             )}
           </div>
 
-          {/* sample.md 6: a long card above the bottom bar, once something is
-              ticked. In the shell's flow like the nav below it, so nothing
-              can clip it and it cannot overlap the nav. Hidden along with
-              the requests panel on a phone showing another tab. */}
-          {data && canChant && chantSelection.size > 0 && (
-            <div
-              className={cn(
-                'shrink-0 border-t border-[#f0e4d2] bg-background px-4 py-3',
-                tab !== 'paritta' && 'max-lg:hidden',
+          {/* The shell's bottom stack, outside the scroll region and in the
+              shell's flow, so it sits at the foot of the shell whatever the
+              content does: the chant bar when something is ticked, the nav
+              under it, and the share button floating clear of both.
+              `relative` is what the button anchors to — it clears this stack
+              by measuring it (`bottom-full`) rather than by a guessed offset
+              from the shell's foot, which the chant bar, the breakpoint and
+              the device's safe-area inset all change. */}
+          {data && (
+            <div className="relative shrink-0">
+              {/* sample.md 6: a long card above the bottom bar, once
+                  something is ticked. In the flow like the nav below it, so
+                  nothing can clip it and it cannot overlap the nav. Hidden
+                  along with the requests panel on a phone showing another
+                  tab. */}
+              {canChant && chantSelection.size > 0 && (
+                <div
+                  className={cn(
+                    'border-t border-[#f0e4d2] bg-background px-4 py-3',
+                    tab !== 'paritta' && 'max-lg:hidden',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setChantOpen(true)}
+                    className="mx-auto flex w-full max-w-[420px] items-center justify-center gap-2 rounded-full bg-[#a9683f] px-6 py-3.5 text-[17px] font-semibold text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
+                  >
+                    <Play className="size-5 fill-current" strokeWidth={0} />
+                    {t('prayerRequests.chantForRequests', {
+                      count: chantSelection.size,
+                    })}
+                  </button>
+                </div>
               )}
-            >
-              <button
-                type="button"
-                onClick={() => setChantOpen(true)}
-                className="mx-auto flex w-full max-w-[420px] items-center justify-center gap-2 rounded-full bg-[#a9683f] px-6 py-3.5 text-[17px] font-semibold text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
-              >
-                <Play className="size-5 fill-current" strokeWidth={0} />
-                {t('prayerRequests.chantForRequests', {
-                  count: chantSelection.size,
-                })}
-              </button>
-            </div>
-          )}
 
-          {/* Outside the scroll region: in the shell's flow, so it sits at the
-              bottom of the shell whatever the content does. */}
-          {data && (
-            <EventBottomNav
-              tab={tab}
-              onTabChange={(next) => {
-                if (next !== tab) {
-                  track('event_tab_open', { event_id: data?.id, tab: next })
-                }
-                setTab(next)
-              }}
-              avatarUrl={data.group_avatar_url}
-              spaceName={data.group_name}
-            />
-          )}
-          {data && (
-            <EventShareButton
-              eventId={data.id}
-              title={meta?.name}
-              lifted={canChant && chantSelection.size > 0}
-            />
+              <EventBottomNav
+                tab={tab}
+                onTabChange={(next) => {
+                  if (next !== tab) {
+                    track('event_tab_open', { event_id: data?.id, tab: next })
+                  }
+                  setTab(next)
+                }}
+                avatarUrl={data.group_avatar_url}
+                spaceName={data.group_name}
+              />
+
+              <EventShareButton eventId={data.id} title={meta?.name} />
+            </div>
           )}
 
           {data && chantOpen && canChant && data.group_recitation_collection_id && (
