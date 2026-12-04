@@ -101,8 +101,7 @@
     "showLess": "收起",
     "liveVideo": "直播视频",
     "join": {
-      "action": "加入法会",
-      "dedication": "唤醒珍贵佛法之音，利益一切众生。"
+      "action": "进入法会"
     },
     "videoLanguage": "视频语言",
     "videoFallback": "视频 {{index}}",

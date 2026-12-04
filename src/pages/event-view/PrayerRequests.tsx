@@ -30,6 +30,7 @@ import type {
 import IdentityDialog from './IdentityDialog'
 import LanguageMenu from './LanguageMenu'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
+import { showFallingFlowers } from './falling-flowers'
 import { useWordedT, type WordedT } from './request-wording'
 import {
   defaultIntentionSlug,
@@ -909,8 +910,10 @@ export function PrayerRequests({
 
   const handlePray = (request: PrayerRequest, origin: Origin) => {
     const send = () => {
-      // Floats on every tap, before the server answers, like a tapped heart.
+      // Floats on every tap, before the server answers, like a tapped heart,
+      // and the flowers come down as it goes up.
       showFloatingMantra({ origin, text: mantraText, accent: request.intention?.color })
+      showFallingFlowers(request.intention?.color)
       pray.mutate(request.id)
     }
     if (!hasIdentity) requireIdentity(send)

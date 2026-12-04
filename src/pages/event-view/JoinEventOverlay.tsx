@@ -1,42 +1,82 @@
-import { Play } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { DoorOpen } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { getImageUrl, type ImageSet } from '@/types/image'
 import { useWordedT } from './request-wording'
 
 /**
  * The door onto a live event: a full-screen cover with a single button.
  *
- * It is the event's own face before the page behind it: what is being held,
- * when, and by whom, under one deliberate press that says the viewer means
- * to be in the room. It opens on every visit, and stands aside for the rest
- * of it.
+ * It carries the event's name and the way in, and nothing else: a door is
+ * not where the programme is read. One deliberate press says the viewer
+ * means to be in the room. It opens on every visit, and stands aside for
+ * the rest of it.
  *
  * The stream is already running behind it from the moment the page loads,
  * silently, as browsers only let a page start a video that way. The press is
  * the gesture it was waiting for: the cover stands aside and the stream comes
  * up out loud, already playing, with nothing to buffer.
  */
+/** Up to two leading letters of the space's name. */
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
 export default function JoinEventOverlay({
   title,
-  subtitle,
   image,
   groupAvatarUrl,
   groupName,
   titleLang,
   titleFontClass,
   onJoin,
+  onExited,
 }: {
   title: string | undefined
-  /** The date line, so the viewer knows what they are joining. */
-  subtitle: string
   image: ImageSet | null | undefined
   groupAvatarUrl?: string | null
   groupName?: string | null
   titleLang: string
   titleFontClass: string
+  /** The press itself, on the spot: this is the gesture the sound waits on. */
   onJoin: () => void
+  /** The cover has finished leaving and can be taken off the page. */
+  onExited: () => void
 }) {
   const t = useWordedT()
   const backdrop = getImageUrl(image, 'original')
+
+  /**
+   * The door opening: the cover lifts away as the event comes up behind it.
+   *
+   * `onJoin` fires on the press, not at the end — the sound and the stream
+   * are what the press was for, and holding them back for half a second to
+   * be tidy would be felt. Only the cover's own removal waits for the
+   * animation, which a timer drives rather than `transitionend`: under
+   * `prefers-reduced-motion` there is no transition to end, and a cover that
+   * never leaves is worse than one that leaves abruptly.
+   */
+  const [leaving, setLeaving] = useState(false)
+  const timer = useRef<number | null>(null)
+  useEffect(
+    () => () => {
+      if (timer.current != null) window.clearTimeout(timer.current)
+    },
+    [],
+  )
+
+  const enter = () => {
+    if (leaving) return
+    setLeaving(true)
+    onJoin()
+    const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    timer.current = window.setTimeout(onExited, instant ? 0 : 520)
+  }
 
   return (
     <div
@@ -47,7 +87,14 @@ export default function JoinEventOverlay({
       // it escapes the shell's max width, and the two viewport units stated
       // outright so it is the screen's own height and width whatever box it
       // happens to be rendered inside.
-      className="fixed inset-0 z-50 flex h-[100dvh] w-[100dvw] flex-col items-center justify-center overflow-hidden bg-[#1b1714] px-6 text-center"
+      className={cn(
+        'fixed inset-0 z-50 flex h-[100dvh] w-[100dvw] flex-col items-center justify-center overflow-hidden bg-[#1b1714] px-6 text-center',
+        // Lifting away, not blinking out: it drifts very slightly towards
+        // the viewer as it goes, which reads as a cover being taken off
+        // rather than a layer being switched off.
+        'transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none',
+        leaving ? 'pointer-events-none scale-[1.04] opacity-0' : 'scale-100 opacity-100',
+      )}
     >
       {/* The event's own image, dimmed far enough to hold white text at any
           exposure — these are photographs, not art directed for this. */}
@@ -67,48 +114,50 @@ export default function JoinEventOverlay({
           phone held sideways the stack is taller than the viewport, and the
           one thing that must never be cut off is the button.
 
-          Three things, not five, and the space between them says so: who is
-          holding this and what it is, then why, then the way in. The gaps
-          close on a screen too short to spend them, where being whole beats
-          being airy. */}
+          Two things only - the name of what this is, and the way into it -
+          with the whole screen between them. The gap closes on a screen too
+          short to spend it, where being whole beats being airy. */}
       <div className="relative flex max-h-full w-full max-w-md flex-col items-center overflow-y-auto py-12 [@media(max-height:700px)]:py-8">
-        {groupAvatarUrl && (
+        {/* The space's own mark, drawn large: this is a link someone was
+            handed, and whose room they are being asked into is the first
+            thing to answer. Its initials stand in where a space never set
+            an avatar, so the screen does not open on a gap. */}
+        {groupAvatarUrl ? (
           <img
             src={groupAvatarUrl}
             alt=""
-            className="mb-7 size-16 rounded-full border border-white/20 object-cover [@media(max-height:700px)]:mb-5"
+            className="mb-8 size-36 shrink-0 rounded-full border-2 border-white/20 object-cover shadow-xl sm:size-44 [@media(max-height:700px)]:mb-6 [@media(max-height:700px)]:size-28"
           />
+        ) : (
+          groupName && (
+            <span
+              aria-hidden
+              className="mb-8 flex size-36 shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-white/10 text-5xl font-semibold text-white/90 shadow-xl sm:size-44 [@media(max-height:700px)]:mb-6 [@media(max-height:700px)]:size-28 [@media(max-height:700px)]:text-4xl"
+            >
+              {initials(groupName)}
+            </span>
+          )
         )}
 
-        <div className="flex flex-col gap-2.5">
-          {groupName && (
-            <p className="text-sm font-medium text-white/60">{groupName}</p>
-          )}
-          {title && (
-            <h1
-              lang={titleLang}
-              className={`text-balance text-[26px] font-semibold leading-[1.3] text-white ${titleFontClass}`}
-            >
-              {title}
-            </h1>
-          )}
-          {subtitle && <p className="text-sm text-white/60">{subtitle}</p>}
-        </div>
+        {title && (
+          <h1
+            lang={titleLang}
+            className={`text-balance text-[30px] font-semibold leading-[1.25] text-white [@media(max-height:700px)]:text-[26px] ${titleFontClass}`}
+          >
+            {title}
+          </h1>
+        )}
 
-        {/* What the ceremony is for, and the first thing the page says. Set
-            narrower than the stack: a short measure reads as a line to rest
-            on rather than a paragraph to get through. */}
-        <p className="mt-10 max-w-[21rem] text-balance text-[15px] italic leading-[1.75] text-white/70 [@media(max-height:700px)]:mt-7">
-          {t('eventView.join.dedication')}
-        </p>
-
+        {/* The way in, said as what it is. The door is the whole point of
+            the screen, so it is drawn at the size of one rather than tucked
+            into the label beside it. */}
         <button
           type="button"
-          onClick={onJoin}
+          onClick={enter}
           autoFocus
-          className="mt-11 flex w-full max-w-xs items-center justify-center gap-2 rounded-full bg-[#a9683f] px-6 py-4 text-base font-medium text-white transition-colors hover:bg-[#955833] [@media(max-height:700px)]:mt-8"
+          className="mt-12 flex w-full max-w-xs items-center justify-center gap-3 rounded-full bg-[#a9683f] px-6 py-4 text-[17px] font-medium text-white transition-colors hover:bg-[#955833] [@media(max-height:700px)]:mt-8"
         >
-          <Play className="size-5 fill-current" strokeWidth={0} />
+          <DoorOpen className="size-7 shrink-0" strokeWidth={1.75} />
           {t('eventView.join.action')}
         </button>
       </div>

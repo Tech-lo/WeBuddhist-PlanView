@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { track } from '@/lib/track'
 import { pageShareUrl } from '@/lib/share-url'
 import { showFloatingMantra } from './floating-mantra'
+import { showFallingFlowers } from './falling-flowers'
 import { useWordedT } from './request-wording'
 import { AnjaliIcon } from './EventBottomNav'
 import ChantRequestRows from './ChantRequestRows'
@@ -203,6 +204,7 @@ function ChantSheet({
       text: mantraText,
       accent: request.intention?.color,
     })
+    showFallingFlowers(request.intention?.color)
     if (!hasIdentity) {
       onRequireIdentity(() => pray.mutate([request.id]))
       return
@@ -226,6 +228,7 @@ function ChantSheet({
       return
     }
     showFloatingMantra({ origin: centreOf(e.currentTarget), text: mantraText })
+    showFallingFlowers()
   }
 
   const share = async () => {

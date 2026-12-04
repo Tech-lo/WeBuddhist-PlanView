@@ -392,6 +392,16 @@ const EventView = () => {
    */
   const [joined, setJoined] = useState(false)
 
+  /**
+   * The cover has finished lifting and is off the page.
+   *
+   * Separate from `joined` because the two happen at different moments: the
+   * sound starts on the press, while the cover is still on its way out, so
+   * the event is already running when it is uncovered rather than starting
+   * from silence once it has gone.
+   */
+  const [uncovered, setUncovered] = useState(false)
+
   const { hasIdentity } = useAuth()
   const queryClient = useQueryClient()
 
@@ -485,6 +495,14 @@ const EventView = () => {
    */
   const canChant = Boolean(data?.group_recitation_collection_id)
 
+  /**
+   * Whether this visit opens on the join cover at all, and so whether the
+   * event below it has anything to be revealed from. An event with no
+   * stream is never covered, so it must not be left waiting to fade in.
+   */
+  const covered = Boolean(data?.youtube?.length)
+  const revealed = !covered || joined
+
   // The event's own content — title, description, prayer requests — follows
   // the interface language, which a stream pick also moves: someone
   // switching to the Tibetan stream reads the page in Tibetan too.
@@ -547,7 +565,18 @@ const EventView = () => {
 
           {/* The one scrolling region: `min-h-0` so it yields to the bar below
               instead of pushing it off the shell. */}
-          <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+          {/* Comes up as the cover lifts, a touch slower than the cover
+              goes, so the two read as one movement rather than a swap.
+              Not on the shell itself: a transform there would make it the
+              containing block for the cover's `fixed`, and the cover would
+              be boxed into the shell instead of the screen. */}
+          <div
+            className={cn(
+              'min-h-0 flex-1 overflow-y-auto pb-6',
+              'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none',
+              revealed ? 'scale-100 opacity-100' : 'scale-[0.985] opacity-0',
+            )}
+          >
             {isLoading && (
               <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
             )}
@@ -752,7 +781,16 @@ const EventView = () => {
               from the shell's foot, which the chant bar, the breakpoint and
               the device's safe-area inset all change. */}
           {data && (
-            <div className="relative shrink-0">
+            <div
+              className={cn(
+                'relative shrink-0',
+                // Arrives with the content above it, or the nav would be
+                // standing there at full strength while the event is still
+                // fading up behind the cover.
+                'transition-opacity duration-700 ease-out motion-reduce:transition-none',
+                revealed ? 'opacity-100' : 'opacity-0',
+              )}
+            >
               {/* sample.md 6: a long card above the bottom bar, once
                   something is ticked. In the flow like the nav below it, so
                   nothing can clip it and it cannot overlap the nav. Hidden
@@ -812,10 +850,9 @@ const EventView = () => {
           {/* Only where there is a stream to start: with no video the press
               would buy nothing and the overlay would be a door onto the
               room the viewer is already standing in. */}
-          {data && !joined && !!data.youtube?.length && (
+          {data && covered && !uncovered && (
             <JoinEventOverlay
               title={meta?.name}
-              subtitle={[dateRange, timeRange].filter(Boolean).join(' · ')}
               image={data.image}
               groupAvatarUrl={data.group_avatar_url}
               groupName={data.group_name}
@@ -825,6 +862,7 @@ const EventView = () => {
                 setJoined(true)
                 track('event_join', { wb_event_id: data.id })
               }}
+              onExited={() => setUncovered(true)}
             />
           )}
 

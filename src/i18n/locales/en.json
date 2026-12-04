@@ -101,8 +101,7 @@
     "showLess": "Show less",
     "liveVideo": "Live video",
     "join": {
-      "dedication": "Awakening the Sound of the Precious Buddha Dharma for the Benefit of All Beings.",
-      "action": "Join the event"
+      "action": "Enter the event"
     },
     "videoLanguage": "Video language",
     "videoFallback": "Video {{index}}",
