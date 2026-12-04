@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { Routes, Route } from "react-router-dom";
 import { LocaleSync } from "@/i18n/LocaleSync";
 import { FirebaseRouteAnalytics } from "@/components/FirebaseRouteAnalytics";
+import { RouteBoundary } from "@/components/RouteBoundary";
 
 /**
  * One chunk per route, fetched when that route is opened.
@@ -39,18 +40,20 @@ function App() {
       {/* Nothing in the fallback: every one of these pages opens on its own
           loading state a moment later, and a spinner that shows for one
           frame before being replaced by another reads as a flicker. */}
-      <Suspense fallback={null}>
-        <Routes>
-          <Route path="/" element={<Homepage />} />
-          <Route path="/:planId" element={<PlanIdRedirect />} />
-          <Route path="/plan/:planId" element={<PlanViewer />} />
-          <Route path="/event/:eventId" element={<EventView />} />
-          <Route path="/series" element={<SeriesListing />} />
-          <Route path="/series/plans" element={<PlanListing />} />
-          <Route path="/series/:seriesId" element={<SeriesView />} />
-          <Route path="/series/:seriesId/plan-day" element={<PlanDayView />} />
-        </Routes>
-      </Suspense>
+      <RouteBoundary>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<Homepage />} />
+            <Route path="/:planId" element={<PlanIdRedirect />} />
+            <Route path="/plan/:planId" element={<PlanViewer />} />
+            <Route path="/event/:eventId" element={<EventView />} />
+            <Route path="/series" element={<SeriesListing />} />
+            <Route path="/series/plans" element={<PlanListing />} />
+            <Route path="/series/:seriesId" element={<SeriesView />} />
+            <Route path="/series/:seriesId/plan-day" element={<PlanDayView />} />
+          </Routes>
+        </Suspense>
+      </RouteBoundary>
     </div>
   );
 }
