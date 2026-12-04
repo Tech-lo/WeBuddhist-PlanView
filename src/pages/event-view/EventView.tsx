@@ -628,19 +628,6 @@ const EventView = () => {
 
                 <div className="flex flex-col gap-6">
                   <div className="flex flex-col gap-3">
-                    {data.group_name && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        {data.group_avatar_url && (
-                          <img
-                            src={data.group_avatar_url}
-                            alt=""
-                            className="h-6 w-6 rounded-full object-cover"
-                          />
-                        )}
-                        <span>{data.group_name}</span>
-                      </div>
-                    )}
-
                     <h1
                       lang={metaLang}
                       className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
@@ -739,9 +726,22 @@ const EventView = () => {
                   // header, so the panel and the bar together fit the screen
                   // rather than the panel alone.
                   'lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-5rem)] lg:flex-col lg:gap-3',
+                  // On a phone the app pane has its own tab, so a visit to
+                  // the app tab must not show this column too.
                   tab !== 'paritta' && 'max-lg:hidden',
                 )}
               >
+                {/* Web view only: the app pane above the requests. A phone
+                    has it as its own tab instead. */}
+                <div className="shrink-0 max-lg:hidden">
+                  <InAppPane
+                    compact
+                    eventId={data.id}
+                    spaceName={data.group_sub_title || data.group_name}
+                    avatarUrl={data.group_avatar_url}
+                  />
+                </div>
+
                 <PrayerRequests
                   eventId={data.id}
                   language={prayerLanguage}

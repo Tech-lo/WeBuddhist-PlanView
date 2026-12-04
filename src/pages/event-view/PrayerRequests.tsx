@@ -627,6 +627,14 @@ function Composer({
    */
   const open = trimmed.length > 0
 
+  /**
+   * Focus alone shows the intentions, so the writer sees them before typing
+   * rather than only once there is a word in the box. They stay while there
+   * is text, so tabbing away mid-sentence does not take them off the form.
+   */
+  const [focused, setFocused] = useState(false)
+  const showIntentions = open || focused
+
   const submit = () => {
     if (!trimmed || trimmed.length > BODY_MAX_LENGTH) return
     // Read the guest name when the post goes out: a guest identity chosen in
@@ -648,6 +656,11 @@ function Composer({
   return (
     <form
       className="flex flex-col gap-2 border-b border-[#ECECEC] px-4 py-3"
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        // Focus moving between the box and the intentions is still inside.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -689,13 +702,18 @@ function Composer({
           </span>
         )}
       </div>
-      {open && intentionOptions.length > 0 && (
+      {showIntentions && intentionOptions.length > 0 && (
         /* The intentions as their own colours, named underneath: the colour
            is what the request is marked with once posted, so choosing one
            should show it, not a word in a list. One is always chosen — Metta
            until the writer says otherwise — so tapping the chosen one again
            leaves it alone rather than clearing it. */
-        <fieldset className="flex flex-col gap-2">
+        <fieldset
+          className="flex flex-col gap-2"
+          // A tap on a disc must not pull focus off the box first: the blur
+          // would hide the intentions before the tap lands.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           <legend className="pb-1 text-sm font-medium text-[#222222]">
             {t('prayerRequests.chooseIntention')}
           </legend>

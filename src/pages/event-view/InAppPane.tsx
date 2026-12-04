@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { eventOpenUrl } from '@/lib/app-store'
+import { cn } from '@/lib/utils'
 import { track } from '@/lib/track'
 import logo from '@/assets/icon/logo-mark.svg'
 
@@ -38,10 +39,13 @@ function InAppPane({
   eventId,
   spaceName,
   avatarUrl,
+  compact = false,
 }: {
   eventId?: string | null
   spaceName?: string | null
   avatarUrl?: string | null
+  /** For the web view's side column: no tall minimum, tighter spacing. */
+  compact?: boolean
 }) {
   const { t } = useTranslation()
 
@@ -59,7 +63,12 @@ function InAppPane({
   ]
 
   return (
-    <section className="mx-auto flex min-h-[60vh] w-full max-w-[420px] flex-col items-center justify-center px-2 py-8 text-center">
+    <section
+      className={cn(
+        'mx-auto flex w-full max-w-[420px] flex-col items-center justify-center px-2 text-center',
+        compact ? 'py-2' : 'min-h-[60vh] py-8',
+      )}
+    >
       {/* The space's mark always carries a small WeBuddhist logo at its
           corner, the way an avatar carries its presence dot. With no avatar
           the logo stands alone. */}
@@ -81,9 +90,12 @@ function InAppPane({
       <h2 className="mt-6 text-[26px] font-semibold leading-tight text-[#222222]">
         {heading}
       </h2>
-      <p className="mt-3 text-[15px] text-[#6b6560]">
-        {t('eventView.inApp.subtitle')}
-      </p>
+      {/* Phone only: the web view's compact pane has no "from your phone". */}
+      {!compact && (
+        <p className="mt-3 text-[15px] text-[#6b6560]">
+          {t('eventView.inApp.subtitle')}
+        </p>
+      )}
 
       <div className="mt-8 flex w-full gap-3">
         {stores.map((store) => (
