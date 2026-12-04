@@ -463,7 +463,7 @@ function Composer({
     },
     onSuccess: (created, payload) => {
       track('prayer_request_post', {
-        event_id: eventId,
+        wb_event_id: eventId,
         has_intention: !!payload.intention,
         signed_in: !!auth.currentUser,
       })
@@ -676,7 +676,7 @@ export function PrayerRequests({
     },
     onMutate: () => setPrayError(undefined),
     onSuccess: (result) => {
-      track('prayer_bless', { event_id: eventId, signed_in: !!auth.currentUser })
+      track('prayer_bless', { wb_event_id: eventId, signed_in: !!auth.currentUser })
       const states = new Map(result.prayers.map((p) => [p.message_id, p]))
       updateRequests((request) => {
         const state = states.get(request.id)

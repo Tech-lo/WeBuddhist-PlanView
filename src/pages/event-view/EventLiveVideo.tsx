@@ -69,8 +69,8 @@ export default function EventLiveVideo({
     if (stillPlaying) startTimer()
     if (seconds < 1) return
     track('live_stream_watch', {
-      event_id: info.current.eventId,
-      language: info.current.language,
+      wb_event_id: info.current.eventId,
+      stream_language: info.current.language,
       video_id: info.current.videoId ?? undefined,
       seconds_watched: seconds,
       muted: isMuted(),
@@ -118,8 +118,8 @@ export default function EventLiveVideo({
           if (!started.current) {
             started.current = true
             track('live_stream_play', {
-              event_id: info.current.eventId,
-              language: info.current.language,
+              wb_event_id: info.current.eventId,
+              stream_language: info.current.language,
               video_id: videoId,
               autoplay: autoPlay,
               muted: isMuted(),

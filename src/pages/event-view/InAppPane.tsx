@@ -79,7 +79,7 @@ function InAppPane({
         href={eventOpenUrl(eventId)}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={() => track('open_in_app_click', { event_id: eventId ?? undefined })}
+        onClick={() => track('open_in_app_click', { wb_event_id: eventId ?? undefined })}
         className="mt-8 flex h-14 w-full items-center justify-center rounded-xl bg-[#f34645] px-4 text-[17px] font-semibold text-white transition-colors hover:bg-[#e03b3a] active:translate-y-px"
       >
         {join}
@@ -97,7 +97,7 @@ function InAppPane({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() =>
-              track('app_store_click', { event_id: eventId ?? undefined, store: store.id })
+              track('app_store_click', { wb_event_id: eventId ?? undefined, store: store.id })
             }
             className="flex h-14 flex-1 flex-col items-center justify-center rounded-xl border border-[#e8e6e3] px-2 leading-tight transition-colors hover:bg-[#fbfbfb]"
           >
