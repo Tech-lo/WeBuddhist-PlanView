@@ -56,7 +56,9 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * A floating share control, bottom right.
+ * A floating share control: bottom right on a phone, bottom left from `lg`
+ * up, where the right of the shell is the requests column and a button
+ * floating there would sit over the chant bar at the foot of it.
  *
  * It shares the page the viewer is actually on — the embedding site when this
  * view is in an iframe (see `pageShareUrl`).
@@ -140,7 +142,9 @@ function EventShareButton({
       // `bottom-full`: the foot of this column is the top edge of the bottom
       // stack, so the button rides whatever height that stack has, and the
       // margin is the only gap to keep.
-      className="absolute bottom-full right-4 mb-4 z-50 flex flex-col items-end gap-2"
+      // The panel that may open above the button hangs from the same edge
+      // the button is on, so the side is set once here and both follow.
+      className="absolute bottom-full right-4 mb-4 z-50 flex flex-col items-end gap-2 lg:right-auto lg:left-4 lg:items-start"
     >
       {manualUrl && (
         <div className="flex w-[min(20rem,calc(100vw-2rem))] items-center gap-2 rounded-xl border border-[#f0e4d2] bg-white p-2 shadow-[0_4px_16px_rgba(16,37,68,0.12)]">

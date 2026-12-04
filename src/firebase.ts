@@ -1,8 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { initializeAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
 import { embedEventParams } from "@/lib/embed-context";
 
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
@@ -46,6 +44,10 @@ export const analytics =
     : undefined;
 
 export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
 export default app;
+
+// No Firestore and no Storage here on purpose. Both were initialised and
+// exported, and nothing ever imported them — but importing a Firebase
+// product is what pulls its SDK into the bundle, and Firestore alone was
+// 164 kB (52 kB gzipped) of the first load. Add them back beside the first
+// thing that actually reads or writes with them.

@@ -1,10 +1,8 @@
-import { useRef, useState } from 'react'
+import { Suspense, lazy, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { Calendar, Clock, ExternalLink, Globe, MapPin, Play, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -84,6 +82,15 @@ function byLanguage<T extends { language: string; display_order: number }>(
 const markdownClassName =
   'text-[#3D3D3A] leading-relaxed [&_p:not(:last-child)]:mb-4 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#ECECEC] [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:mb-4 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-[#fbfbfb] [&_pre]:p-3 [&_code]:rounded-sm [&_code]:bg-[#fbfbfb] [&_code]:px-1 [&_hr]:my-4 [&_img]:rounded-lg'
 
+const MarkdownDescription = lazy(() => import('./EventDescription'))
+
+/**
+ * The description, as Markdown once the renderer has arrived and as plain
+ * text until then.
+ *
+ * The fallback is the same words in the same place, so nothing moves when
+ * the renderer lands — only the headings and lists take their shape.
+ */
 function EventDescription({
   text,
   fontClass,
@@ -93,21 +100,17 @@ function EventDescription({
   fontClass: string
   lang?: string
 }) {
+  const className = `${markdownClassName} ${fontClass}`
   return (
-    <div lang={lang} className={`${markdownClassName} ${fontClass}`}>
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {children}
-            </a>
-          ),
-        }}
-      >
-        {text}
-      </Markdown>
-    </div>
+    <Suspense
+      fallback={
+        <div lang={lang} className={className}>
+          <p className="whitespace-pre-line">{text}</p>
+        </div>
+      }
+    >
+      <MarkdownDescription text={text} className={className} lang={lang} />
+    </Suspense>
   )
 }
 
@@ -784,6 +787,14 @@ const EventView = () => {
             <div
               className={cn(
                 'relative shrink-0',
+                // From `lg` up this stack holds nothing — the nav and the
+                // chant bar are both `lg:hidden` there — so it is taken out
+                // of the flow and pinned to the foot of the shell. The share
+                // button hangs off its top edge, which makes that edge the
+                // shell's own bottom: the button is then at the shell's
+                // bottom-left by construction, not because the stack happens
+                // to measure zero.
+                'lg:absolute lg:inset-x-0 lg:bottom-0 lg:z-40',
                 // Arrives with the content above it, or the nav would be
                 // standing there at full strength while the event is still
                 // fading up behind the cover.
