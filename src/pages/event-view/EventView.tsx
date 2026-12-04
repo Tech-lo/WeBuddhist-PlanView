@@ -25,6 +25,7 @@ import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
+import LanguageMenu from './LanguageMenu'
 import InAppPane from './InAppPane'
 import EventShareButton from './EventShareButton'
 import ChantSheet from './ChantSheet'
@@ -139,6 +140,31 @@ function resolveVideoLanguage(
   return languages.includes('en') ? 'en' : languages[0]
 }
 
+/**
+ * The stream the page will open on - the same one `LiveVideo` resolves to,
+ * before the viewer has picked any - so the join cover plays what they are
+ * about to watch rather than some other language of it.
+ */
+function leadVideo(
+  videos: EventYoutube[] | undefined,
+  selected: string | undefined,
+  preferred: string,
+): EventYoutube | undefined {
+  const ordered = [...(videos ?? [])].sort(
+    (a, b) => a.display_order - b.display_order,
+  )
+  if (!ordered.length) return undefined
+  const language = resolveVideoLanguage(
+    videoLanguages(ordered),
+    selected,
+    preferred,
+  )
+  return (
+    ordered.find((video) => video.language.toLowerCase() === language) ??
+    ordered[0]
+  )
+}
+
 /** Prayer requests are translated into every site language; the backend reads
  * a code it has no translations for as English. */
 function toPrayerLanguage(language: string | undefined): PrayerLanguage {
@@ -164,6 +190,7 @@ function LiveVideo({
   selectedLanguage,
   onLanguageChange,
   uiLanguage,
+  soundOn,
 }: {
   eventId: string
   videos: EventYoutube[]
@@ -172,6 +199,8 @@ function LiveVideo({
   /** Seeds the first stream pick only; after that the stream leads, and
    * picking one switches the interface into its language. */
   uiLanguage: string
+  /** The viewer has joined, so the stream plays out loud. */
+  soundOn: boolean
 }) {
   const { t } = useTranslation()
 
@@ -196,6 +225,19 @@ function LiveVideo({
     perLanguage.set(lng, (perLanguage.get(lng) ?? 0) + 1)
   }
 
+  /** Play `video`, and take the page's language with it. */
+  const pickStream = (video: EventYoutube, lng: string) => {
+    if (lng !== current.language) {
+      track('stream_language_change', {
+        wb_event_id: eventId,
+        stream_language: lng,
+        previous_language: current.language,
+      })
+    }
+    setSelectedVideoId(video.id)
+    onLanguageChange(lng)
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <EventLiveVideo
@@ -204,64 +246,91 @@ function LiveVideo({
         eventId={eventId}
         language={current.language}
         autoPlay
+        soundOn={soundOn}
       />
 
-      {/* One pill for every stream the event has, each labelled with its own
-          language — the stream picker and the per-language picker are the
-          same control. A globe leads the row in place of the word
-          "language", which nobody should have to be able to read. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
-        <span className="sr-only">{t('eventView.videoLanguage')}</span>
+      {/* The stream picker and the per-language picker are the same
+          control: an event's streams are one per language, give or take a
+          second stream in the same one. A phone gets this tab's globe, a
+          wide screen the whole row of streams named. */}
+      {entries.length > 1 ? (
+        <>
+          {/* The phone's: a globe alone, the streams inside it. The row of
+              pills below needs more width than a phone has once the names
+              are in five scripts. */}
+          <div className="flex lg:hidden">
+            <LanguageMenu
+              align="start"
+              className="-ml-2"
+              label={t('eventView.videoLanguage')}
+              items={entries.map(({ video, language: lng, index }) => ({
+                value: video.id,
+                language: lng,
+                label: nativeLanguageName(lng),
+                // Which stream, but only where saying the language would
+                // not be enough to tell them apart.
+                note:
+                  (perLanguage.get(lng) ?? 0) > 1
+                    ? video.label || t('eventView.videoFallback', { index })
+                    : undefined,
+              }))}
+              value={current.video.id}
+              onPick={(id) => {
+                const picked = entries.find((e) => e.video.id === id)
+                if (picked) pickStream(picked.video, picked.language)
+              }}
+            />
+          </div>
 
-        {entries.length > 1 ? (
-          entries.map(({ video, language: lng, index }) => {
-            const on = video.id === current.video.id
-            return (
-              <button
-                key={video.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  if (lng !== current.language) {
-                    track('stream_language_change', {
-                      wb_event_id: eventId,
-                      stream_language: lng,
-                      previous_language: current.language,
-                    })
-                  }
-                  setSelectedVideoId(video.id)
-                  onLanguageChange(lng)
-                }}
-                className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
-                  on
-                    ? 'bg-[#1a1a1a] font-semibold text-white'
-                    : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
-                )}
-              >
-                <span lang={lng} className={contentLanguageFontClass(lng)}>
-                  {nativeLanguageName(lng)}
-                </span>
-                {(perLanguage.get(lng) ?? 0) > 1 && (
-                  <span className="opacity-70">
-                    {video.label || t('eventView.videoFallback', { index })}
+          {/* `lg` and up: one pill for every stream, each labelled with its
+              own language. A globe leads the row in place of the word
+              "language", which nobody should have to be able to read. */}
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
+            <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
+            <span className="sr-only">{t('eventView.videoLanguage')}</span>
+
+            {entries.map(({ video, language: lng, index }) => {
+              const on = video.id === current.video.id
+              return (
+                <button
+                  key={video.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickStream(video, lng)}
+                  className={cn(
+                    'flex h-9 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
+                    on
+                      ? 'bg-[#1a1a1a] font-semibold text-white'
+                      : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
+                  )}
+                >
+                  <span lang={lng} className={contentLanguageFontClass(lng)}>
+                    {nativeLanguageName(lng)}
                   </span>
-                )}
-              </button>
-            )
-          })
-        ) : (
-          // Nothing to choose between, but the one stream still says which
-          // language it is in.
+                  {(perLanguage.get(lng) ?? 0) > 1 && (
+                    <span className="opacity-70">
+                      {video.label || t('eventView.videoFallback', { index })}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      ) : (
+        // Nothing to choose between, so no control at either width — but
+        // the one stream still says which language it is in.
+        <div className="flex items-center gap-2">
+          <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
+          <span className="sr-only">{t('eventView.videoLanguage')}</span>
           <span
             lang={current.language}
             className={`text-sm text-[#6b6560] ${contentLanguageFontClass(current.language)}`}
           >
             {nativeLanguageName(current.language)}
           </span>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -298,10 +367,24 @@ function ChantButton({
 }
 
 const EventView = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
   const [params] = useSearchParams()
-  const language = parseAppLanguage(params.get(LANG_QUERY_PARAM)) ?? 'en'
+  /**
+   * The language this page is read in: what the event's own text is asked
+   * for, and what the requests are translated into.
+   *
+   * A link's `?lang=` wins — a shared link shows what it was shared as. With
+   * none, the viewer's last pick stands: i18next's detector already stores
+   * it under `webuddhist-locale` (see `src/i18n/index.ts`, `caches:
+   * ['localStorage']`) and has read it back into `i18n.language` by the time
+   * this renders, so the globes' choice survives closing the tab without a
+   * second copy of it kept here. English only when there is neither.
+   */
+  const language =
+    parseAppLanguage(params.get(LANG_QUERY_PARAM)) ??
+    parseAppLanguage(i18n.language) ??
+    'en'
   const dateLocale = useDateLocale()
   const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
@@ -328,13 +411,12 @@ const EventView = () => {
   const [chantOpen, setChantOpen] = useState(false)
 
   /**
-   * The viewer has pressed through the join overlay, which stands aside for
-   * the rest of the visit. The stream stays muted either way: sound is the
-   * viewer's own doing, from the player's control, never the page's.
+   * The viewer has pressed through the join overlay, so the stream may play
+   * out loud. Starts false on every visit: the permission it stands for is
+   * the browser's, granted by that press, and a reload does not inherit it.
    */
   const [joined, setJoined] = useState(false)
 
-  const { i18n } = useTranslation()
   const { hasIdentity } = useAuth()
   const queryClient = useQueryClient()
 
@@ -511,6 +593,7 @@ const EventView = () => {
                       selectedLanguage={videoLanguage}
                       onLanguageChange={handleVideoLanguageChange}
                       uiLanguage={language}
+                      soundOn={joined}
                     />
                   ) : imageSrc && (
                     <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
@@ -742,6 +825,7 @@ const EventView = () => {
             <JoinEventOverlay
               title={meta?.name}
               subtitle={[dateRange, timeRange].filter(Boolean).join(' · ')}
+              videoUrl={leadVideo(data.youtube, videoLanguage, language)?.url}
               image={data.image}
               groupAvatarUrl={data.group_avatar_url}
               groupName={data.group_name}

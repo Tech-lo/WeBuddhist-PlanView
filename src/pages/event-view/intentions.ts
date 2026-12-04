@@ -20,10 +20,25 @@ import INTENTION_STRINGS from '@/i18n/intentions.json'
  * strength instead. `intentionInk` has the matching text colours; a card
  * painted from this table must take its ink from there, not assume dark.
  *
- * Keyed by catalog slug. These six are the live set for a Theravada space;
- * the catalog is editable in Studio, so anything unknown falls back to Metta
- * rather than rendering an unselected-looking card.
+ * Keyed by catalog slug, plus `UNTAGGED` for a request that names no
+ * intention. These six are the live set for a Theravada space; the catalog
+ * is editable in Studio, so anything unknown falls back to Metta rather
+ * than rendering an unselected-looking card.
  */
+/**
+ * A request carrying no intention at all.
+ *
+ * Not a catalog row and not Metta: every request posted from this page now
+ * goes out under an intention, so an untagged one is an older request, or
+ * one made somewhere that does not ask. Those take an orange of their own
+ * rather than borrowing Metta's red, which would read as a deliberate
+ * choice of Metta that nobody made. A slug the catalog no longer has still
+ * falls back to Metta — that one was a choice, just of a row since removed.
+ *
+ * `__untagged__` cannot collide with a slug Studio could write.
+ */
+const UNTAGGED = '__untagged__'
+
 export const INTENTION_GRADIENTS: Record<string, string> = {
   metta: 'linear-gradient(115deg,#d04737 0%,#c44334 55%,#b73e30 100%)',
   health: 'linear-gradient(115deg,#328556 0%,#2f7d51 55%,#2c754c 100%)',
@@ -31,15 +46,18 @@ export const INTENTION_GRADIENTS: Record<string, string> = {
   prosperity: 'linear-gradient(115deg,#efb718 0%,#e5b017 55%,#d7a516 100%)',
   blessings: 'linear-gradient(115deg,#ab6320 0%,#a15d1e 55%,#96571c 100%)',
   deceased: 'linear-gradient(115deg,#797670 0%,#726f69 55%,#6a6863 100%)',
+  // #f68c38 carried down to where white clears 4.5:1 (4.53 at the first
+  // stop), the same way the six are.
+  [UNTAGGED]: 'linear-gradient(115deg,#af6328 0%,#a45e25 55%,#995723 100%)',
 }
 
 /**
  * Older catalog slugs, shown as the intention that replaced them.
  *
- * sample.md, "General": a request tagged Abundance reads as Prosperity, and
- * one with no intention at all reads as Metta. The rest map the pre-Paritta
- * five onto their nearest of the six, so a space that has not been switched
- * over still colours its cards instead of falling through to Metta.
+ * sample.md, "General": a request tagged Abundance reads as Prosperity. The
+ * rest map the pre-Paritta five onto their nearest of the six, so a space
+ * that has not been switched over still colours its cards instead of
+ * falling through to Metta.
  */
 const INTENTION_SLUG_ALIASES: Record<string, string> = {
   abundance: 'prosperity',
@@ -51,12 +69,12 @@ const INTENTION_SLUG_ALIASES: Record<string, string> = {
   dedication: 'deceased',
 }
 
-/** No intention on a request reads as Metta, per sample.md. */
+/** An intention the catalog no longer carries reads as Metta. */
 const DEFAULT_INTENTION_SLUG = 'metta'
 
 export function canonicalIntentionSlug(slug: string | null | undefined): string {
   const normalized = (slug ?? '').trim().toLowerCase()
-  if (!normalized) return DEFAULT_INTENTION_SLUG
+  if (!normalized) return UNTAGGED
   const aliased = INTENTION_SLUG_ALIASES[normalized] ?? normalized
   return aliased in INTENTION_GRADIENTS ? aliased : DEFAULT_INTENTION_SLUG
 }
@@ -84,6 +102,7 @@ const INTENTION_TINTS: Record<string, { background: string; border: string }> = 
   prosperity: { background: '#f7db8c', border: '#f3c74b' },
   blessings: { background: '#f6c496', border: '#f2a45a' },
   deceased: { background: '#c0bfbc', border: '#9e9b96' },
+  [UNTAGGED]: { background: '#fac59b', border: '#f7a563' },
 }
 
 /** The background of a resting (unselected) card, by intention. */
@@ -107,6 +126,7 @@ const WHITE_ON_SELECTED = new Set([
   'protection',
   'blessings',
   'deceased',
+  UNTAGGED,
 ])
 
 /**

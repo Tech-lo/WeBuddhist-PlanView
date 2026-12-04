@@ -12,6 +12,8 @@ import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
 import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
+import { useLocale } from '@/i18n/use-locale'
+import { APP_LANGUAGES } from '@/i18n'
 import { useAuth } from '@/auth/AuthContext'
 import { loadGuestIdentity } from '@/auth/identity'
 import { auth } from '@/firebase'
@@ -26,6 +28,7 @@ import type {
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
+import LanguageMenu from './LanguageMenu'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { useWordedT, type WordedT } from './request-wording'
 import {
@@ -814,6 +817,7 @@ export function PrayerRequests({
   const t = useWordedT()
   const queryClient = useQueryClient()
   const { user, guest, hasIdentity, displayName, signOut } = useAuth()
+  const { current: uiLanguage, setLocale } = useLocale()
   const [dialogOpen, setDialogOpen] = useState(false)
   const pendingAction = useRef<(() => void) | null>(null)
   const [prayError, setPrayError] = useState<string>()
@@ -931,11 +935,34 @@ export function PrayerRequests({
     // panel takes what is left in it rather than capping itself: whatever
     // follows it there — the chant bar — then keeps its place under it.
     <section className="flex flex-col rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
-      <header className="flex items-baseline justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
-        <h2 className="text-base font-medium text-[#3D3D3A]">
-          {t('prayerRequests.title')}
-        </h2>
-        {total > 0 && <span className="text-sm text-muted-foreground">{total}</span>}
+      <header className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="truncate text-base font-medium text-[#3D3D3A]">
+            {t('prayerRequests.title')}
+          </h2>
+          {total > 0 && (
+            <span className="text-sm text-muted-foreground">{total}</span>
+          )}
+        </div>
+
+        {/* This tab's own language control, on a phone only: the requests
+            are read here, so the language is changed here rather than on
+            whichever other tab the viewer last had open. From `lg` up both
+            panes are on screen at once and one page-wide control would do,
+            so this one stands down. Changing it switches the whole page,
+            the requests with it — they are served in the interface
+            language. */}
+        <LanguageMenu
+          className="-mr-2 lg:hidden"
+          label={t('languages.uiLanguage')}
+          items={APP_LANGUAGES.map(({ code, nativeName }) => ({
+            value: code,
+            language: code,
+            label: nativeName,
+          }))}
+          value={uiLanguage}
+          onPick={setLocale}
+        />
       </header>
 
       {hasIdentity && displayName && (

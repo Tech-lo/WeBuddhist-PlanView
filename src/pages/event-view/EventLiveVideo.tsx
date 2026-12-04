@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import YouTube, { type YouTubePlayer } from 'react-youtube'
 import { extractYouTubeId } from '@/lib/utils'
 import { track } from '@/lib/track'
@@ -17,18 +17,23 @@ const BUFFERING = 3
  *   total watch time. `muted` says whether the sound was off at that moment.
  *
  * `autoPlay` starts the video muted on load, as browsers allow autoplay only
- * without sound; the viewer unmutes from the player's own control.
+ * without sound, so the stream is already running and buffered behind the
+ * join cover. `soundOn` turns it up where it stands: joining is a press, and
+ * a press is the gesture the browser was waiting for.
  */
 export default function EventLiveVideo({
   url,
   eventId,
   language,
   autoPlay = false,
+  soundOn = false,
 }: {
   url: string
   eventId: string
   language: string
   autoPlay?: boolean
+  /** The viewer has joined the event, so the stream plays out loud. */
+  soundOn?: boolean
 }) {
   const videoId = extractYouTubeId(url)
 
@@ -52,13 +57,53 @@ export default function EventLiveVideo({
     }
   }
 
-  const isMuted = (): boolean | undefined => {
+  /**
+   * Whether the sound is off, for the tracking to read.
+   *
+   * The player answers with promises, so it cannot be asked at the moment an
+   * event is sent - `pagehide` gives nothing time to resolve. The answer is
+   * kept here instead and refreshed whenever it could have changed.
+   */
+  const muted = useRef<boolean | undefined>(undefined)
+  const readMuted = useCallback(() => {
+    const target = player.current
+    if (!target) return
+    Promise.resolve(target.isMuted()).then(
+      (value) => {
+        muted.current = Boolean(value)
+      },
+      () => {},
+    )
+  }, [])
+
+  /**
+   * Turns the sound on where the stream already stands, rather than starting
+   * it over: it has been playing muted since the page loaded.
+   *
+   * Joining is a click, so the document has been activated and the browser
+   * allows sound from here on; the player may still be loading, though, so
+   * the wish is kept in a ref and `onReady` applies it as well.
+   */
+  const wantsSound = useRef(soundOn)
+  const applySound = useCallback(() => {
+    const target = player.current
+    if (!target || !wantsSound.current) return
     try {
-      return player.current ? Boolean(player.current.isMuted()) : undefined
+      target.unMute()
+      target.setVolume(100)
+      // Autoplay the browser turned down, or a stream paused while the cover
+      // was up, still has to be started; one already playing ignores this.
+      target.playVideo()
+      readMuted()
     } catch {
-      return undefined
+      // The player went away mid-switch; the next one picks the wish up.
     }
-  }
+  }, [readMuted])
+
+  useEffect(() => {
+    wantsSound.current = soundOn
+    if (soundOn) applySound()
+  }, [soundOn, applySound])
 
   /** Sends the time watched so far; keeps counting if the video still plays. */
   const flush = () => {
@@ -73,7 +118,7 @@ export default function EventLiveVideo({
       stream_language: info.current.language,
       video_id: info.current.videoId ?? undefined,
       seconds_watched: seconds,
-      muted: isMuted(),
+      muted: muted.current,
     })
   }
 
@@ -113,8 +158,13 @@ export default function EventLiveVideo({
         }}
         onReady={(e) => {
           player.current = e.target
+          readMuted()
+          // Joined before this player finished loading - switching stream or
+          // language mounts a fresh one, which must come up out loud too.
+          applySound()
         }}
         onPlay={() => {
+          readMuted()
           if (!started.current) {
             started.current = true
             track('live_stream_play', {
@@ -122,7 +172,7 @@ export default function EventLiveVideo({
               stream_language: info.current.language,
               video_id: videoId,
               autoplay: autoPlay,
-              muted: isMuted(),
+              muted: muted.current,
             })
           }
           startTimer()
@@ -130,6 +180,7 @@ export default function EventLiveVideo({
         onPause={flush}
         onEnd={flush}
         onStateChange={(e) => {
+          readMuted()
           if (e.data === BUFFERING) stopTimer()
         }}
       />
