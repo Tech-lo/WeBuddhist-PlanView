@@ -767,7 +767,7 @@ const EventView = () => {
               <div className={cn('lg:hidden', tab !== 'app' && 'max-lg:hidden')}>
                 <InAppPane
                   eventId={data.id}
-                  spaceName={data.group_name}
+                  spaceName={data.group_sub_title || data.group_name}
                   avatarUrl={data.group_avatar_url}
                 />
               </div>

@@ -59,6 +59,8 @@ export interface EventDetail {
   group_id: string
   group_name?: string | null
   group_avatar_url?: string | null
+  /** The space's sub-title; the in-app pane names the space by it. */
+  group_sub_title?: string | null
   /** The tradition the space practises; the page words prayer vs blessing
    * requests from it. Older backends leave it out. */
   group_tradition?: GroupTradition | null

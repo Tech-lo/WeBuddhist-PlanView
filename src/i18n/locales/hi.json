@@ -112,19 +112,12 @@
       "requests": "प्रार्थना",
       "requests_paritta": "परित्त",
       "live": "लाइव",
-      "inApp": "ऐप में"
+      "inApp": "ऐप पाएँ"
     },
     "inApp": {
       "title": "WeBuddhist पर इस स्पेस से जुड़ें",
-      "titleNamed": "WeBuddhist पर {{name}} स्पेस से जुड़ें",
-      "subtitle": "अपने फ़ोन से कार्यक्रम के साथ रहें",
-      "featureStream": "आपकी भाषा में लाइव प्रसारण",
-      "featureRequests": "प्रार्थना अनुरोध और घोषणाएँ",
-      "featureRequests_paritta": "परित्त अनुरोध और घोषणाएँ",
-      "featureTexts": "रोज़ के पाठ और स्मरण",
-      "join": "स्पेस से जुड़ें",
-      "joinNamed": "{{name}} स्पेस से जुड़ें",
-      "noApp": "अभी तक WeBuddhist ऐप नहीं है?"
+      "titleNamed": "WeBuddhist पर {{name}} से जुड़ें",
+      "subtitle": "अपने फ़ोन से कार्यक्रम के साथ रहें"
     }
   },
   "prayerRequests": {

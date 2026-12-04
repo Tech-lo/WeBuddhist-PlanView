@@ -112,19 +112,12 @@
       "requests": "祈愿",
       "requests_paritta": "护卫经",
       "live": "直播",
-      "inApp": "在应用中"
+      "inApp": "获取应用"
     },
     "inApp": {
       "title": "在 WeBuddhist 加入此空间",
-      "titleNamed": "在 WeBuddhist 加入 {{name}} 空间",
-      "subtitle": "用手机继续参与法会",
-      "featureStream": "以你的语言直播",
-      "featureRequests": "祈愿与公告",
-      "featureRequests_paritta": "护卫经与公告",
-      "featureTexts": "每日念诵经文与提醒",
-      "join": "加入空间",
-      "joinNamed": "加入 {{name}} 空间",
-      "noApp": "还没有 WeBuddhist 应用？"
+      "titleNamed": "在 WeBuddhist 加入 {{name}}",
+      "subtitle": "用手机继续参与法会"
     }
   },
   "prayerRequests": {

@@ -112,19 +112,12 @@
       "requests": "Prayers",
       "requests_paritta": "Paritta",
       "live": "Live",
-      "inApp": "In the app"
+      "inApp": "Get the app"
     },
     "inApp": {
       "title": "Join this space on WeBuddhist",
-      "titleNamed": "Join the {{name}} space on WeBuddhist",
-      "subtitle": "Stay with the ceremony from your phone",
-      "featureStream": "Live stream in your language",
-      "featureRequests": "Prayer requests and announcements",
-      "featureRequests_paritta": "Paritta requests and announcements",
-      "featureTexts": "Daily chanting texts and reminders",
-      "join": "Join the space",
-      "joinNamed": "Join the {{name}} space",
-      "noApp": "Don't have the WeBuddhist app yet?"
+      "titleNamed": "Join {{name}} on WeBuddhist",
+      "subtitle": "Stay with the ceremony from your phone"
     }
   },
   "prayerRequests": {

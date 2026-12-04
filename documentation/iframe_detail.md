@@ -11,7 +11,7 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
   src="https://practice.webuddhist.com/b42c9270-8bc9-4a98-b375-924a948ab18e?date=2026-05-10&source=itcc.com"
   width="100%"
   height="700"
-  style="border:1px solid #eee; border-radius:12px;"
+  style="display:block; width:100%; border:1px solid #eee; border-radius:12px;"
   allow="web-share; clipboard-write"
 ></iframe>
 ```
@@ -37,7 +37,7 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
   src="https://practice.webuddhist.com/REPLACE_PLAN_ID?source=yourdomain.com"
   width="800"
   height="600"
-  style="border:1px solid #eee; border-radius:12px;"
+  style="display:block; width:100%; border:1px solid #eee; border-radius:12px;"
   allow="web-share; clipboard-write"
 ></iframe>
 ```
@@ -61,6 +61,56 @@ Easily display a Webuddhist plan directly on your site using an `<iframe>`. Belo
 
 - **Permissions**  
   Keep `allow="web-share; clipboard-write"` to enable in-app sharing and copy features.
+
+---
+
+## 🧱 A gap down one side (WordPress, Elementor, Squarespace…)
+
+A strip of blank space beside the frame — usually noticed on the left, because
+text inside is left-aligned and the left edge is the one you can see — comes
+from one of three places. They are separate, and a page can have all three.
+
+**1. The frame is an inline element.** An `<iframe>` is inline by default, so
+any newline or indentation before it in your HTML block is rendered as a text
+space: a 4–8px gap on the left, and a few px below. This is the one that is
+hard to find, because no element has any padding — the gap is a space
+character. Fix it on the frame itself:
+
+```html
+style="display:block; width:100%;"
+```
+
+**2. Your page builder's own padding.** This is not in the embed, it is in the
+builder, which is why it cannot be found by editing the iframe:
+
+- **Elementor, flexbox containers** — Site Settings → Layout → **Container
+  Padding** (ships at 10px). Per container: select it → Advanced → Padding → 0.
+- **Elementor, older sections/columns** — the column gap puts 10px on
+  `.elementor-element-populated`. Set the section's **Columns Gap** to "No Gap",
+  or the column's Advanced → Padding to 0.
+- **Boxed content width** — Elementor's default is a centered 1140px. For
+  edge-to-edge, set the container/section to **Full Width** *and* its content
+  width to Full Width; otherwise the gap is on both sides by design.
+- **The theme** — Hello Elementor and most others pad `.site-main`.
+
+To tell which: right-click the gap → Inspect. Whichever element lights up with
+the padding is the one to change; a class beginning `elementor-`, `e-con` or
+`site-` means the fix belongs in WordPress, not here.
+
+**3. The page's own margins, inside the frame.** The plan view keeps 20px of
+breathing room at each side (32px from 640px wide up) so text is not jammed
+against the frame border. That one is inside the embed and is meant to be
+there — if it has to go, ask us rather than fighting it with CSS, since
+`!important` from the parent page cannot reach inside a frame.
+
+A belt-and-braces block for Elementor's **Custom CSS** (give the widget the
+CSS class `wb-embed`):
+
+```css
+.wb-embed,
+.wb-embed .elementor-widget-container { padding: 0 !important; margin: 0 !important; }
+.wb-embed iframe { display: block; width: 100%; border: 0; }
+```
 
 ---
 
