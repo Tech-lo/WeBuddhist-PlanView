@@ -14,6 +14,7 @@ import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLangu
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import { track } from '@/lib/track'
 import EventLiveVideo from './EventLiveVideo'
+import JoinEventOverlay from './JoinEventOverlay'
 import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
 import { nativeLanguageName } from '@/i18n/language-names'
 import { useDateLocale } from '@/i18n/use-date-locale'
@@ -36,7 +37,11 @@ import { fallbackMantra } from './floating-mantra'
 import IdentityDialog from './IdentityDialog'
 import { useAuth } from '@/auth/AuthContext'
 import { useVisibleFrame } from './use-visible-frame'
-import { RequestWordingProvider, wordingForTradition } from './request-wording'
+import {
+  RequestWordingProvider,
+  useWordedT,
+  wordingForTradition,
+} from './request-wording'
 
 // Fetched without `language`: passing it makes the backend drop videos in
 // other languages, which the live-video language picker needs. Metadata and
@@ -261,6 +266,37 @@ function LiveVideo({
   )
 }
 
+/**
+ * "Chant for N requests", the way out of a set of ticked requests.
+ *
+ * Rendered in two places, because the foot of the requests differs by
+ * breakpoint: on a phone the requests fill the shell and the bar belongs in
+ * the shell's bottom stack, above the nav; on a wide screen the requests are
+ * a column of their own beside the event, and a bar across the whole shell
+ * would be a control sitting under the event it has nothing to do with.
+ */
+function ChantButton({
+  count,
+  onClick,
+}: {
+  count: number
+  onClick: () => void
+}) {
+  // Worded by the space's tradition: a paritta space chants, everywhere
+  // else prays. Rendered inside the provider, so the context is in reach.
+  const t = useWordedT()
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mx-auto flex w-full max-w-[420px] items-center justify-center gap-2 rounded-full bg-[#a9683f] px-6 py-3.5 text-[17px] font-semibold text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
+    >
+      <Play className="size-5 fill-current" strokeWidth={0} />
+      {t('prayerRequests.chantForRequests', { count })}
+    </button>
+  )
+}
+
 const EventView = () => {
   const { t } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
@@ -290,6 +326,13 @@ const EventView = () => {
   )
   /** "Select a Paritta" is open over the page. */
   const [chantOpen, setChantOpen] = useState(false)
+
+  /**
+   * The viewer has pressed through the join overlay, which stands aside for
+   * the rest of the visit. The stream stays muted either way: sound is the
+   * viewer's own doing, from the player's control, never the page's.
+   */
+  const [joined, setJoined] = useState(false)
 
   const { i18n } = useTranslation()
   const { hasIdentity } = useAuth()
@@ -584,7 +627,15 @@ const EventView = () => {
                   asks for. */}
               <aside
                 className={cn(
-                  'lg:sticky lg:top-6',
+                  // A column of its own height on a wide screen, capped to
+                  // the screen: the requests take what is left after the
+                  // chant bar, so the bar stays directly under them instead
+                  // of being pushed past the fold by a long list.
+                  // The cap the panel used to carry alone, now over the
+                  // column: it is measured from the shell's height less the
+                  // header, so the panel and the bar together fit the screen
+                  // rather than the panel alone.
+                  'lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-5rem)] lg:flex-col lg:gap-3',
                   tab !== 'paritta' && 'max-lg:hidden',
                 )}
               >
@@ -595,6 +646,17 @@ const EventView = () => {
                   onToggleSelected={toggleChantSelection}
                   selectable={canChant}
                 />
+
+                {/* Directly under the requests, from `lg` up. Below that the
+                    bar in the shell's bottom stack has it. */}
+                {canChant && chantSelection.size > 0 && (
+                  <div className="shrink-0 max-lg:hidden">
+                    <ChantButton
+                      count={chantSelection.size}
+                      onClick={() => setChantOpen(true)}
+                    />
+                  </div>
+                )}
               </aside>
 
               {/* The way into the app: a pane on a phone, and nothing at all
@@ -624,33 +686,27 @@ const EventView = () => {
                   something is ticked. In the flow like the nav below it, so
                   nothing can clip it and it cannot overlap the nav. Hidden
                   along with the requests panel on a phone showing another
-                  tab. */}
+                  tab, and from `lg` up, where it sits under the requests
+                  column instead — the nav it belongs above is gone there. */}
               {canChant && chantSelection.size > 0 && (
                 <div
                   className={cn(
-                    'border-t border-[#f0e4d2] bg-background px-4 py-3',
+                    'border-t border-[#f0e4d2] bg-background px-4 py-3 lg:hidden',
                     tab !== 'paritta' && 'max-lg:hidden',
                   )}
                 >
-                  <button
-                    type="button"
+                  <ChantButton
+                    count={chantSelection.size}
                     onClick={() => setChantOpen(true)}
-                    className="mx-auto flex w-full max-w-[420px] items-center justify-center gap-2 rounded-full bg-[#a9683f] px-6 py-3.5 text-[17px] font-semibold text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
-                  >
-                    <Play className="size-5 fill-current" strokeWidth={0} />
-                    {t('prayerRequests.chantForRequests', {
-                      count: chantSelection.size,
-                    })}
-                  </button>
+                  />
                 </div>
               )}
 
-<<<<<<< HEAD
               <EventBottomNav
                 tab={tab}
                 onTabChange={(next) => {
                   if (next !== tab) {
-                    track('event_tab_open', { event_id: data?.id, tab: next })
+                    track('event_tab_open', { wb_event_id: data?.id, tab: next })
                   }
                   setTab(next)
                 }}
@@ -660,29 +716,6 @@ const EventView = () => {
 
               <EventShareButton eventId={data.id} title={meta?.name} />
             </div>
-=======
-          {/* Outside the scroll region: in the shell's flow, so it sits at the
-              bottom of the shell whatever the content does. */}
-          {data && (
-            <EventBottomNav
-              tab={tab}
-              onTabChange={(next) => {
-                if (next !== tab) {
-                  track('event_tab_open', { wb_event_id: data?.id, tab: next })
-                }
-                setTab(next)
-              }}
-              avatarUrl={data.group_avatar_url}
-              spaceName={data.group_name}
-            />
-          )}
-          {data && (
-            <EventShareButton
-              eventId={data.id}
-              title={meta?.name}
-              lifted={canChant && chantSelection.size > 0}
-            />
->>>>>>> b19eab5f0b6e8966acfb33ed33a279fd2c6fbb99
           )}
 
           {data && chantOpen && canChant && data.group_recitation_collection_id && (
@@ -698,6 +731,25 @@ const EventView = () => {
                 queryClient.invalidateQueries({
                   queryKey: ['eventPrayerRequests', data.id],
                 })
+              }}
+            />
+          )}
+
+          {/* Only where there is a stream to start: with no video the press
+              would buy nothing and the overlay would be a door onto the
+              room the viewer is already standing in. */}
+          {data && !joined && !!data.youtube?.length && (
+            <JoinEventOverlay
+              title={meta?.name}
+              subtitle={[dateRange, timeRange].filter(Boolean).join(' · ')}
+              image={data.image}
+              groupAvatarUrl={data.group_avatar_url}
+              groupName={data.group_name}
+              titleLang={metaLang}
+              titleFontClass={fontClass}
+              onJoin={() => {
+                setJoined(true)
+                track('event_join', { wb_event_id: data.id })
               }}
             />
           )}

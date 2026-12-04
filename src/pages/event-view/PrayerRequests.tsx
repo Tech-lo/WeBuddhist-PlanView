@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2, HandHeart, LogOut } from 'lucide-react'
+import { Check, CheckCircle2, LogOut, Plus } from 'lucide-react'
 import { AnjaliIcon } from './EventBottomNav'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
@@ -22,14 +22,20 @@ import type {
   PrayerRequest,
   PrayerRequestsResponse,
   PrayingPeopleResponse,
+  PrayingPerson,
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { useWordedT, type WordedT } from './request-wording'
 import {
+  defaultIntentionSlug,
+  intentionBorder,
   intentionGradient,
+  intentionInk,
+  type IntentionCardStyle,
   intentionTextColor,
+  intentionTint,
   useIntentionText,
 } from './intentions'
 
@@ -37,7 +43,6 @@ type Origin = { x: number; y: number }
 
 const PAGE_SIZE = 20
 const BODY_MAX_LENGTH = 280
-const NO_INTENTION = '__none__'
 
 const fetchPrayerRequests = async (
   eventId: string,
@@ -112,31 +117,128 @@ function initials(name: string | null | undefined): string {
 
 /** The "N praying" label. Hovering it lists up to 10 people praying and how
  * many times each prayed, on every request, whoever posted it. */
-function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRequest }) {
+/** At most this many faces on a card; everyone else is in the count. */
+const FACEPILE_MAX = 3
+
+/**
+ * The colour behind someone's initials when they have no picture.
+ *
+ * Picked from their name rather than their position, so a person keeps the
+ * same colour on every card and across reloads — a row of faces that
+ * reshuffles its colours as counts change reads as noise.
+ */
+const AVATAR_COLORS = [
+  '#c0564a',
+  '#4a78c2',
+  '#2f8f6f',
+  '#b5802c',
+  '#8a5fb0',
+  '#1f7f8c',
+]
+
+function avatarColor(name: string | null | undefined): string {
+  const key = (name ?? '').trim().toLowerCase()
+  // A guest who gave no name has nothing to key on, so they all share the
+  // neutral grey rather than borrowing someone else's colour.
+  if (!key) return '#6b6560'
+  let hash = 0
+  for (let index = 0; index < key.length; index += 1) {
+    hash = (hash * 31 + key.charCodeAt(index)) % 1000003
+  }
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length]
+}
+
+function PersonAvatar({
+  person,
+  className,
+}: {
+  person: PrayingPerson
+  className?: string
+}) {
+  if (person.avatar_url) {
+    return (
+      <img
+        src={person.avatar_url}
+        alt=""
+        className={cn('object-cover', className)}
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden
+      style={{ backgroundColor: avatarColor(person.name) }}
+      className={cn(
+        'flex items-center justify-center font-semibold text-white',
+        className,
+      )}
+    >
+      {initials(person.name)}
+    </span>
+  )
+}
+
+/**
+ * Who has prayed for a request, along the foot of its card: the first few
+ * faces, then "8 people · 11 chants".
+ *
+ * Both counts come off the request itself, so the line is right as soon as
+ * the card renders and stays right the moment someone prays. Only the faces
+ * need `praying-people`, so a slow or failed call costs the faces and
+ * nothing else. Hovering still opens the full list, which that same call
+ * already has.
+ *
+ * Nothing at all until someone has prayed: "0 people" is not worth a row.
+ */
+function PrayingSummary({
+  eventId,
+  request,
+}: {
+  eventId: string
+  request: PrayerRequest
+}) {
   const t = useWordedT()
   const [open, setOpen] = useState(false)
-  const canPeek = request.prayer_count > 0
+  const hasPrayers = request.prayer_count > 0
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['prayingPeople', eventId, request.id],
     queryFn: () => fetchPrayingPeople(eventId, request.id),
-    enabled: open && canPeek,
-    staleTime: 30 * 1000,
+    enabled: hasPrayers,
+    staleTime: 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
   })
 
-  const label = (
-    <span className="flex items-center gap-1">
-      <HandHeart className="h-3.5 w-3.5" />
-      {t('prayerRequests.praying', { count: request.prayer_count })}
-    </span>
-  )
-  if (!canPeek) return label
+  if (!hasPrayers) return null
 
+  const faces = (data?.people ?? []).slice(0, FACEPILE_MAX)
   // A guest who gave no name is in the count but not in the list, as is
   // anyone past the first ten.
   const anonymous = data ? Math.max(data.prayer_count - data.people.length, 0) : 0
+
+  const summary = (
+    <span className="flex items-center gap-2">
+      {faces.length > 0 && (
+        <span aria-hidden className="flex shrink-0 -space-x-1.5">
+          {faces.map((person, index) => (
+            <PersonAvatar
+              key={index}
+              person={person}
+              // A ring in the card's own light, so overlapping faces stay
+              // separate whatever intention colour is behind them.
+              className="size-5 shrink-0 rounded-full text-[9px] leading-none ring-2 ring-white/80"
+            />
+          ))}
+        </span>
+      )}
+      <span>
+        {t('prayerRequests.peopleCount', { count: request.prayer_count })}
+        {' · '}
+        {t('prayerRequests.chantCount', { count: request.total_prayer_count })}
+      </span>
+    </span>
+  )
 
   return (
     <span
@@ -147,7 +249,7 @@ function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRe
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
     >
-      <span className="underline decoration-dotted underline-offset-4">{label}</span>
+      {summary}
       {open && (
         <div
           role="tooltip"
@@ -163,20 +265,10 @@ function PrayingLabel({ eventId, request }: { eventId: string; request: PrayerRe
             <ul className="flex flex-col gap-1.5">
               {data.people.map((person, index) => (
                 <li key={index} className="flex items-center gap-1.5">
-                  {person.avatar_url ? (
-                    <img
-                      src={person.avatar_url}
-                      alt=""
-                      className="h-4 w-4 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      aria-hidden
-                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-muted text-[8px] font-medium text-muted-foreground"
-                    >
-                      {initials(person.name)}
-                    </div>
-                  )}
+                  <PersonAvatar
+                    person={person}
+                    className="size-4 shrink-0 rounded-full text-[8px] leading-none"
+                  />
                   <span className="truncate text-xs text-[#3D3D3A]">
                     {person.name || t('prayerRequests.anonymous')}
                   </span>
@@ -269,6 +361,22 @@ function PrayerRequestItem({
   // "show original" link are their own taps and must not select through.
   const stopToggle = (e: React.MouseEvent) => e.stopPropagation()
 
+  // A selected card is its intention at full strength, so its text is not
+  // always dark. Carried down as custom properties rather than branching at
+  // every span.
+  const colors = intentionInk(request.intention?.slug, selected)
+  const cardStyle: IntentionCardStyle = {
+    '--card-ink': colors.ink,
+    '--card-muted': colors.muted,
+    '--card-chip': colors.chip,
+    ...(selected
+      ? { background: intentionGradient(request.intention?.slug) }
+      : {
+          background: intentionTint(request.intention?.slug),
+          borderColor: intentionBorder(request.intention?.slug),
+        }),
+  }
+
   return (
     <li>
       {/* A button, not a div with onClick, so selection reaches the keyboard
@@ -280,12 +388,14 @@ function PrayerRequestItem({
         selected={selected}
         onSelect={() => onToggleSelected(request)}
         className={cn(
-          'flex w-full flex-col gap-2 rounded-2xl p-4 text-left transition-colors',
-          // sample.md 4: unselected cards stay white; the intention's colour
-          // is the on state, not the resting state.
-          selected ? 'border border-black/5' : 'border border-[#ECECEC] bg-white',
+          'flex w-full flex-col gap-2 rounded-2xl border p-4 text-left transition-colors',
+          selected && 'border-black/5',
         )}
-        style={selected ? { background: intentionGradient(request.intention?.slug) } : undefined}
+        // Every card carries its intention's colour at rest, as a flat wash;
+        // selecting it lifts that same family into the gradient. So the list
+        // reads as its intentions at a glance, and the on state is still a
+        // clear step up rather than colour appearing out of nowhere.
+        style={cardStyle}
       >
         <div className="flex items-center gap-2">
           {request.sender_avatar_url ? (
@@ -297,22 +407,22 @@ function PrayerRequestItem({
           ) : (
             <div
               aria-hidden
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-[11px] font-medium text-[#6b6560]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--card-chip)] text-[11px] font-medium text-[#6b6560]"
             >
               {initials(request.sender_name)}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-[#3D3D3A]">
+            <p className="truncate text-sm font-medium text-[color:var(--card-ink)]">
               {name}
               {request.is_guest && (
-                <span className="ml-1 text-xs font-normal text-[#6b6560]">
+                <span className="ml-1 text-xs font-normal text-[color:var(--card-muted)]">
                   {t('prayerRequests.guestBadge')}
                 </span>
               )}
             </p>
             {request.created_at && (
-              <p className="text-xs text-[#6b6560]">
+              <p className="text-xs text-[color:var(--card-muted)]">
                 {formatDistanceToNow(parseISO(request.created_at), {
                   addSuffix: true,
                   locale: dateLocale,
@@ -320,20 +430,40 @@ function PrayerRequestItem({
               </p>
             )}
           </div>
+
+          {/* A small round checkbox in the top right corner, border always
+              visible, no label. Presentational — the card itself is the
+              control, so this must not be a second focus stop. */}
+          {selectable && (
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-7 shrink-0 items-center justify-center self-start rounded-full border transition-colors',
+                selected
+                  ? 'border-transparent bg-white text-[#a9683f]'
+                  : 'border-white/70 bg-white/35 text-transparent',
+              )}
+            >
+              <Check className="size-4" strokeWidth={3} />
+            </span>
+          )}
         </div>
 
         {request.intention && (
           <span
             // Held on white rather than a wash of its own colour, which all
             // but vanishes once the card behind it is tinted too.
-            className="w-fit rounded-full bg-white/70 px-2 py-0.5 text-xs font-medium"
-            style={{ color: intentionTextColor(request.intention.color) }}
+            className="w-fit rounded-full px-2 py-0.5 text-xs font-medium"
+            style={{
+              background: 'var(--card-chip)',
+              color: intentionTextColor(request.intention.color),
+            }}
           >
             {intentionText(request.intention).label}
           </span>
         )}
 
-        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[#3D3D3A]">
+        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[color:var(--card-ink)]">
           {body}
         </p>
 
@@ -351,7 +481,7 @@ function PrayerRequestItem({
               e.stopPropagation()
               setShowOriginal((v) => !v)
             }}
-            className="w-fit cursor-pointer text-xs text-[#6b6560] underline underline-offset-4 hover:text-[#3D3D3A]"
+            className="w-fit cursor-pointer text-xs text-[color:var(--card-muted)] underline underline-offset-4 hover:text-[color:var(--card-ink)]"
           >
             {showOriginal
               ? t('prayerRequests.showTranslation')
@@ -360,25 +490,8 @@ function PrayerRequestItem({
         )}
 
         <div className="mt-1 flex items-center gap-3">
-          {/* sample.md 3: a small round checkbox, bottom left, border always
-              visible, no label. Presentational — the card itself is the
-              control, so this must not be a second focus stop. */}
-          {selectable && (
-            <span
-              aria-hidden
-              className={cn(
-                'flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors',
-                selected
-                  ? 'border-transparent bg-[#a9683f] text-white'
-                  : 'border-[#c9c4bf] bg-transparent text-transparent',
-              )}
-            >
-              <Check className="size-4" strokeWidth={3} />
-            </span>
-          )}
-
-          <span className="flex items-center gap-2 text-xs text-[#6b6560]">
-            <PrayingLabel eventId={eventId} request={request} />
+          <span className="flex items-center gap-2 text-xs text-[color:var(--card-muted)]">
+            <PrayingSummary eventId={eventId} request={request} />
             {request.is_completed && (
               <span className="flex items-center gap-1 text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -423,8 +536,8 @@ function PrayerRequestItem({
               className={cn(
                 'ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors',
                 myCount > 0
-                  ? 'border-transparent bg-[#a9683f] text-white'
-                  : 'border-[#e8e6e3] bg-white/70 text-[#a9683f] hover:bg-white',
+                  ? 'border-transparent bg-white text-[#a9683f] shadow-sm'
+                  : 'border-white/60 bg-[color:var(--card-chip)] text-[#a9683f] hover:bg-white',
               )}
             >
               <AnjaliIcon className="size-[18px]" />
@@ -449,7 +562,15 @@ function Composer({
   const intentionText = useIntentionText()
   const { hasIdentity, guest } = useAuth()
   const [body, setBody] = useState('')
-  const [intention, setIntention] = useState(NO_INTENTION)
+  /** The box itself, so the + at its end can put the caret in it. */
+  const input = useRef<HTMLTextAreaElement>(null)
+  /**
+   * The intention the writer picked, or null for "whatever this space opens
+   * on" — Metta. Held as an override rather than seeded with that default,
+   * so the catalog arriving a moment later cannot leave the composer on a
+   * slug this space does not serve.
+   */
+  const [intention, setIntention] = useState<string | null>(null)
 
   const { data: intentions } = useQuery({
     queryKey: ['prayerIntentions', eventId],
@@ -474,12 +595,34 @@ function Composer({
         signed_in: !!auth.currentUser,
       })
       setBody('')
-      setIntention(NO_INTENTION)
+      // Back to Metta, not to the last thing posted: every request starts
+      // on the default.
+      setIntention(null)
       onPosted(created)
     },
   })
 
+  /** The catalog in the order this space shows it. */
+  const intentionOptions = useMemo(
+    () =>
+      [...(intentions?.intentions ?? [])].sort(
+        (a, b) => a.display_order - b.display_order,
+      ),
+    [intentions],
+  )
+
+  /** The intention the request will carry: the writer's pick, else Metta. */
+  const chosen = intention ?? defaultIntentionSlug(intentionOptions)
+
   const trimmed = body.trim()
+
+  /**
+   * One line and nothing else until there is something to send. Writing
+   * opens the intentions — already on Metta — and the send row under them,
+   * so an empty composer is a single field rather than a form.
+   */
+  const open = trimmed.length > 0
+
   const submit = () => {
     if (!trimmed || trimmed.length > BODY_MAX_LENGTH) return
     // Read the guest name when the post goes out: a guest identity chosen in
@@ -487,7 +630,7 @@ function Composer({
     const send = (guestName?: string) =>
       mutation.mutate({
         body: trimmed,
-        ...(intention !== NO_INTENTION ? { intention } : {}),
+        ...(chosen ? { intention: chosen } : {}),
         ...(guestName ? { display_name: guestName } : {}),
       })
     if (!hasIdentity) {
@@ -498,8 +641,6 @@ function Composer({
     send(guest?.name)
   }
 
-  const intentionOptions = intentions?.intentions ?? []
-
   return (
     <form
       className="flex flex-col gap-2 border-b border-[#ECECEC] px-4 py-3"
@@ -508,20 +649,48 @@ function Composer({
         submit()
       }}
     >
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        maxLength={BODY_MAX_LENGTH}
-        rows={3}
-        placeholder={t('prayerRequests.composerPlaceholder')}
-        aria-label={t('prayerRequests.composerPlaceholder')}
-        className="w-full resize-none rounded-md border border-[#ECECEC] p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
-      {intentionOptions.length > 0 && (
+      {/* The collapsed box carries a + at its end, as the mock has it
+          (2-paritta.jpg). It is the affordance, not a second control: the
+          textarea beside it is what a keyboard or a screen reader reaches,
+          so the chip is hidden from both and a tap on it only puts the
+          caret in the box. It goes once the composer is open — the mock's
+          open state has no + either (2b-paritta-composer-open.jpg). */}
+      <div className="relative">
+        <textarea
+          ref={input}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          maxLength={BODY_MAX_LENGTH}
+          rows={open ? 3 : 1}
+          placeholder={t('prayerRequests.composerPlaceholder')}
+          aria-label={t('prayerRequests.composerPlaceholder')}
+          className={cn(
+            // `block`, not the textarea's own inline-block: inline leaves
+            // descender space under the box inside the wrapper, which makes
+            // the wrapper taller than the box and drops the centred + below
+            // the middle of it.
+            'block w-full resize-none rounded-md border border-[#ECECEC] p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            // Room for the chip, so a long placeholder in another language
+            // stops short of it instead of running underneath.
+            !open && 'pr-11',
+          )}
+        />
+        {!open && (
+          <span
+            aria-hidden
+            onClick={() => input.current?.focus()}
+            className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#F2F1EF] text-[#55504B] transition-colors hover:bg-[#E7E5E2]"
+          >
+            <Plus className="size-4" />
+          </span>
+        )}
+      </div>
+      {open && intentionOptions.length > 0 && (
         /* The intentions as their own colours, named underneath: the colour
            is what the request is marked with once posted, so choosing one
-           should show it, not a word in a list. Choosing the one already
-           chosen clears it, which is what the old "no intention" entry did. */
+           should show it, not a word in a list. One is always chosen — Metta
+           until the writer says otherwise — so tapping the chosen one again
+           leaves it alone rather than clearing it. */
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-1 text-sm font-medium text-[#222222]">
             {t('prayerRequests.chooseIntention')}
@@ -533,65 +702,79 @@ function Composer({
           <div
             role="radiogroup"
             aria-label={t('prayerRequests.chooseIntention')}
-            className="grid grid-cols-6 gap-x-1 gap-y-3"
+            // No gap between the columns, and reaching a little into the
+            // form's own padding: all the width there is goes to the names,
+            // which is what keeps each of them on one line. The discs are
+            // centred in their column, so losing the gap does not crowd
+            // them — it is only the labels that were running out of room.
+            className="-mx-1 grid grid-cols-6 gap-y-3"
           >
-            {[...intentionOptions]
-              .sort((a, b) => a.display_order - b.display_order)
-              .map((option) => {
-                const on = intention === option.slug
-                const { label, description } = intentionText(option)
-                return (
-                  <button
-                    key={option.slug}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    title={description || label}
-                    onClick={() => setIntention(on ? NO_INTENTION : option.slug)}
-                    className="flex w-full min-w-0 flex-col items-center gap-1"
+            {intentionOptions.map((option) => {
+              const on = chosen === option.slug
+              const { label, description } = intentionText(option)
+              return (
+                <button
+                  key={option.slug}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  title={description || label}
+                  onClick={() => setIntention(option.slug)}
+                  className="flex w-full min-w-0 flex-col items-center gap-1"
+                >
+                  <span
+                    // A hairline border so a pale intention still reads as
+                    // a disc on white.
+                    className={cn(
+                      'size-8 shrink-0 rounded-full border border-black/10 ring-2 ring-offset-2 transition sm:size-9',
+                      on ? 'ring-[#222222]' : 'ring-transparent',
+                    )}
+                    style={{ backgroundColor: option.color }}
+                  />
+                  <span
+                    // The name as the catalog and the translation table
+                    // write it ("Metta", "Deceased"), not lowercased: these
+                    // are the names of the six, and a run of small grey
+                    // lower-case words under the discs is hard to read at a
+                    // glance. Body ink rather than faded grey for the same
+                    // reason — the ring on the disc and the weight here are
+                    // what mark the chosen one.
+                    //
+                    // Sized so one name is one line. The longest of the six
+                    // is "Protection": in Geist at 600 (the chosen one's
+                    // weight) it measures 49.2px at 10px with
+                    // `tracking-tight` and 54.2px at 11px, against columns
+                    // of 50.7px on a 360px phone and 56px in the 360px
+                    // column `lg` lays out. So 10px up to `lg` and 11px
+                    // from there, each with about 3% to spare. Two words
+                    // ("Safe birth") still take two lines, which is right;
+                    // it was one word broken in half that read as a bug.
+                    className={cn(
+                      'w-full text-center text-[10px] leading-tight tracking-tight break-words lg:text-[11px]',
+                      on
+                        ? 'font-semibold text-[#222222]'
+                        : 'font-medium text-[#3D3D3A]',
+                    )}
                   >
-                    <span
-                      // A hairline border so a pale intention still reads as
-                      // a disc on white.
-                      className={cn(
-                        'size-8 shrink-0 rounded-full border border-black/10 ring-2 ring-offset-2 transition sm:size-9',
-                        on ? 'ring-[#222222]' : 'ring-transparent',
-                      )}
-                      style={{ backgroundColor: option.color }}
-                    />
-                    <span
-                      // Two lines if a name needs them: a column is narrow
-                      // at six across, and clipping "Safe birth" would hide
-                      // which intention it is.
-                      //
-                      // Lowercased for display only, so the row reads as a
-                      // quiet set of words under the discs rather than six
-                      // capitalised nouns. The catalog keeps its own casing
-                      // ("Peace", "Healing"), which the app and Studio still
-                      // show; caseless scripts (Tibetan, Chinese) are
-                      // untouched by `lowercase`.
-                      className={cn(
-                        'w-full text-center text-[10px] leading-tight break-words hyphens-auto lowercase',
-                        on ? 'font-semibold text-[#222222]' : 'text-[#6b6560]',
-                      )}
-                    >
-                      {label}
-                    </span>
-                  </button>
-                )
-              })}
+                    {label}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </fieldset>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="ml-auto text-xs text-muted-foreground">
-          {body.length}/{BODY_MAX_LENGTH}
-        </span>
-        <Button type="submit" size="sm" disabled={!trimmed || mutation.isPending}>
-          {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
-        </Button>
-      </div>
+      {open && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="ml-auto text-xs text-muted-foreground">
+            {body.length}/{BODY_MAX_LENGTH}
+          </span>
+          <Button type="submit" size="sm" disabled={!trimmed || mutation.isPending}>
+            {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
+          </Button>
+        </div>
+      )}
       {mutation.isError && (
         <p className="text-xs text-destructive">{errorMessage(mutation.error, t)}</p>
       )}
@@ -744,7 +927,10 @@ export function PrayerRequests({
 
 
   return (
-    <section className="flex flex-col rounded-lg border border-[#ECECEC] lg:max-h-[calc(100dvh-5rem)]">
+    // From `lg` up the shell gives this a column of a known height, so the
+    // panel takes what is left in it rather than capping itself: whatever
+    // follows it there — the chant bar — then keeps its place under it.
+    <section className="flex flex-col rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
       <header className="flex items-baseline justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
         <h2 className="text-base font-medium text-[#3D3D3A]">
           {t('prayerRequests.title')}

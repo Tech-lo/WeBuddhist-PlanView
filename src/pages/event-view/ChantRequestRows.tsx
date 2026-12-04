@@ -5,8 +5,9 @@ import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import {
   intentionGradient,
-  intentionTextColor,
+  intentionInk,
   useIntentionText,
+  type IntentionCardStyle,
 } from './intentions'
 import { AnjaliIcon } from './EventBottomNav'
 import { useWordedT } from './request-wording'
@@ -64,11 +65,20 @@ function ChantRequestRows({
       {requests.map((request) => {
         const open = openId === request.id
         const name = request.sender_name || t('prayerRequests.anonymous')
+        // These rows are always painted at full strength, so they take the
+        // selected card's text colours whether open or not.
+        const colors = intentionInk(request.intention?.slug, true)
+        const rowStyle: IntentionCardStyle = {
+          '--card-ink': colors.ink,
+          '--card-muted': colors.muted,
+          '--card-chip': colors.chip,
+          background: intentionGradient(request.intention?.slug),
+        }
         return (
           <li key={request.id}>
             <div
               className={cn('rounded-2xl', open ? 'px-3 py-3' : 'px-3 py-2.5')}
-              style={{ background: intentionGradient(request.intention?.slug) }}
+              style={rowStyle}
             >
               <button
                 type="button"
@@ -85,33 +95,28 @@ function ChantRequestRows({
                 ) : (
                   <span
                     aria-hidden
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/70 text-[11px] font-medium text-[#6b6560]"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[color:var(--card-chip)] text-[11px] font-medium text-[#6b6560]"
                   >
                     {initials(request.sender_name)}
                   </span>
                 )}
 
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium text-[#222222]">
+                  <span className="truncate text-sm font-medium text-[color:var(--card-ink)]">
                     {name}
                   </span>
                   {open ? (
                     <span className="truncate text-xs">
                       {request.intention && (
-                        <span
-                          className="font-medium"
-                          style={{
-                            color: intentionTextColor(request.intention.color),
-                          }}
-                        >
+                        <span className="font-medium text-[color:var(--card-ink)]">
                           {intentionText(request.intention).label}
                         </span>
                       )}
                       {request.intention && request.created_at && (
-                        <span className="text-[#6b6560]"> · </span>
+                        <span className="text-[color:var(--card-muted)]"> · </span>
                       )}
                       {request.created_at && (
-                        <span className="text-[#6b6560]">
+                        <span className="text-[color:var(--card-muted)]">
                           {formatDistanceToNow(parseISO(request.created_at), {
                             addSuffix: true,
                             locale: dateLocale,
@@ -120,13 +125,13 @@ function ChantRequestRows({
                       )}
                     </span>
                   ) : (
-                    <span className="truncate text-xs text-[#4a4440]">
+                    <span className="truncate text-xs text-[color:var(--card-muted)]">
                       {request.body}
                     </span>
                   )}
                 </span>
 
-                <span aria-hidden className="shrink-0 text-[#6b6560]">
+                <span aria-hidden className="shrink-0 text-[color:var(--card-muted)]">
                   {open ? (
                     <ChevronUp className="size-4" />
                   ) : (
@@ -137,7 +142,7 @@ function ChantRequestRows({
 
               {open && (
                 <>
-                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-[#222222]">
+                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-[color:var(--card-ink)]">
                     {request.body}
                   </p>
                   <div className="mt-2 flex justify-end">
@@ -151,7 +156,7 @@ function ChantRequestRows({
                         })
                       }}
                       aria-label={t('prayerRequests.pray')}
-                      className="flex size-9 items-center justify-center rounded-full border border-white/60 bg-white/70 text-[#a9683f] transition-colors hover:bg-white"
+                      className="flex size-9 items-center justify-center rounded-full border border-white/60 bg-[color:var(--card-chip)] text-[#a9683f] transition-colors hover:bg-white"
                     >
                       <AnjaliIcon className="size-[18px]" />
                     </button>

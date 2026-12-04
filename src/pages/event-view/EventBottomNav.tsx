@@ -95,6 +95,10 @@ function EventBottomNav({
     <nav
       aria-label="Event"
       className={cn(
+        // Phones only. From `lg` up the requests, the stream and the way
+        // into the app are all on screen at once, so a bar for switching
+        // between them switches nothing.
+        'lg:hidden',
         'z-40 flex h-16 shrink-0 items-stretch pb-[env(safe-area-inset-bottom)]',
         'border-t border-[#f0e4d2] bg-[#fffaf2]',
         'os-dark:border-transparent os-dark:bg-[#362a26]',
