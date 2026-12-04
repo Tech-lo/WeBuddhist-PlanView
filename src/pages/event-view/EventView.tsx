@@ -8,7 +8,6 @@ import remarkGfm from 'remark-gfm'
 import { Calendar, Clock, ExternalLink, Globe, MapPin, Play, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
-import Header from '@/components/ui/molecules/header'
 import { Badge } from '@/components/ui/atom/badge'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
@@ -561,10 +560,11 @@ const EventView = () => {
         <RequestWordingProvider
           value={wordingForTradition(data?.group_tradition?.code)}
         >
-          <Header />
-
           {/* The one scrolling region: `min-h-0` so it yields to the bar below
-              instead of pushing it off the shell. */}
+              instead of pushing it off the shell. `pt-10` stands in for the
+              header, which draws nothing: as a row of the shell it held
+              40px of empty screen open for the whole visit, where as
+              padding the same gap scrolls away with the content. */}
           {/* Comes up as the cover lifts, a touch slower than the cover
               goes, so the two read as one movement rather than a swap.
               Not on the shell itself: a transform there would make it the
@@ -572,7 +572,7 @@ const EventView = () => {
               be boxed into the shell instead of the screen. */}
           <div
             className={cn(
-              'min-h-0 flex-1 overflow-y-auto pb-6',
+              'min-h-0 flex-1 overflow-y-auto pb-6 pt-10',
               'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none',
               revealed ? 'scale-100 opacity-100' : 'scale-[0.985] opacity-0',
             )}
