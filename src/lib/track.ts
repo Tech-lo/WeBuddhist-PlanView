@@ -1,7 +1,18 @@
 import { logEvent } from 'firebase/analytics'
 import { analytics } from '@/firebase'
 
-type Params = Record<string, string | number | boolean | undefined>
+type Value = string | number | boolean | undefined
+
+/**
+ * gtag takes over some parameter names instead of sending them as event
+ * data: `event_id` becomes its deduplication id and `language` overwrites
+ * the browser language. Use `wb_event_id` and `stream_language` instead;
+ * the type rejects the reserved names so they cannot slip back in.
+ */
+type Params = Record<string, Value> & {
+  event_id?: never
+  language?: never
+}
 
 /**
  * Sends a Firebase Analytics event. Never throws: tracking must not break the page.

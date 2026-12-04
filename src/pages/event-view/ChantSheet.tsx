@@ -133,7 +133,7 @@ function ChantSheet({
     onSuccess: () => {
       setDone(true)
       track('chant_completed', {
-        event_id: eventId,
+        wb_event_id: eventId,
         requests: requestIds.length,
       })
       onPrayersRecorded()

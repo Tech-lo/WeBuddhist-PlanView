@@ -220,8 +220,8 @@ function LiveVideo({
                 onClick={() => {
                   if (lng !== current.language) {
                     track('stream_language_change', {
-                      event_id: eventId,
-                      language: lng,
+                      wb_event_id: eventId,
+                      stream_language: lng,
                       previous_language: current.language,
                     })
                   }
@@ -641,7 +641,7 @@ const EventView = () => {
               tab={tab}
               onTabChange={(next) => {
                 if (next !== tab) {
-                  track('event_tab_open', { event_id: data?.id, tab: next })
+                  track('event_tab_open', { wb_event_id: data?.id, tab: next })
                 }
                 setTab(next)
               }}
