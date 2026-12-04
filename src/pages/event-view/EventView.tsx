@@ -220,8 +220,8 @@ function LiveVideo({
                 onClick={() => {
                   if (lng !== current.language) {
                     track('stream_language_change', {
-                      event_id: eventId,
-                      language: lng,
+                      wb_event_id: eventId,
+                      stream_language: lng,
                       previous_language: current.language,
                     })
                   }
@@ -645,6 +645,7 @@ const EventView = () => {
                 </div>
               )}
 
+<<<<<<< HEAD
               <EventBottomNav
                 tab={tab}
                 onTabChange={(next) => {
@@ -659,6 +660,29 @@ const EventView = () => {
 
               <EventShareButton eventId={data.id} title={meta?.name} />
             </div>
+=======
+          {/* Outside the scroll region: in the shell's flow, so it sits at the
+              bottom of the shell whatever the content does. */}
+          {data && (
+            <EventBottomNav
+              tab={tab}
+              onTabChange={(next) => {
+                if (next !== tab) {
+                  track('event_tab_open', { wb_event_id: data?.id, tab: next })
+                }
+                setTab(next)
+              }}
+              avatarUrl={data.group_avatar_url}
+              spaceName={data.group_name}
+            />
+          )}
+          {data && (
+            <EventShareButton
+              eventId={data.id}
+              title={meta?.name}
+              lifted={canChant && chantSelection.size > 0}
+            />
+>>>>>>> b19eab5f0b6e8966acfb33ed33a279fd2c6fbb99
           )}
 
           {data && chantOpen && canChant && data.group_recitation_collection_id && (

@@ -116,7 +116,7 @@ function EventShareButton({
     try {
       if (navigator.share) {
         await navigator.share(title ? { url, title } : { url })
-        track('event_share', { event_id: eventId, method: 'share_sheet' })
+        track('event_share', { wb_event_id: eventId, method: 'share_sheet' })
         return
       }
     } catch (e) {
@@ -128,7 +128,7 @@ function EventShareButton({
     // A share sheet that was unavailable or refused: fall back to the
     // clipboard, then to showing the link, so the tap still does something.
     if (await copyText(url)) {
-      track('event_share', { event_id: eventId, method: 'copy_link' })
+      track('event_share', { wb_event_id: eventId, method: 'copy_link' })
       setCopied(true)
       return
     }
