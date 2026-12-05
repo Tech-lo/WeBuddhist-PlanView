@@ -132,21 +132,26 @@ export function lightenColor(hex: string, amount: number): string {
 }
 
 /**
- * The composer box's own wash: the chosen intention's own catalog colour —
- * `color`, as the backend sends it for this space's row, not the app's
- * fixed palette below — lightened so it still reads behind the words being
- * typed instead of competing with them. `color` is undefined only before
- * the catalog has loaded, when `slug`'s fixed tint stands in for a moment.
+ * A resting wash of the intention's own catalog colour — `color`, as the
+ * backend sends it for this space's row, not the app's fixed palette below
+ * — lightened so it reads as that colour's family without the full-strength
+ * hue overpowering whatever sits on it (the words being typed, a card's own
+ * text). Used for both the composer box and a request card at rest, so a
+ * space that has recoloured an intention in Studio shows that colour
+ * everywhere the intention appears, not just on its own dot.
+ *
+ * `color` is undefined only before the catalog has loaded, when `slug`'s
+ * fixed tint below stands in for a moment.
  */
-export function intentionComposerTint(
+export function intentionTintFromCatalog(
   slug: string | null | undefined,
   color: string | null | undefined,
 ): string {
   return lightenColor(color || intentionTint(slug), 0.45)
 }
 
-/** The composer box's border, lightened to match `intentionComposerTint`. */
-export function intentionComposerBorder(
+/** The border to match `intentionTintFromCatalog`. */
+export function intentionBorderFromCatalog(
   slug: string | null | undefined,
   color: string | null | undefined,
 ): string {

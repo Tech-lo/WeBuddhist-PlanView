@@ -34,14 +34,12 @@ import { showFallingFlowers } from './falling-flowers'
 import { useWordedT, type WordedT } from './request-wording'
 import {
   defaultIntentionSlug,
-  intentionBorder,
-  intentionComposerBorder,
-  intentionComposerTint,
+  intentionBorderFromCatalog,
   intentionGradient,
   intentionInk,
   type IntentionCardStyle,
   intentionTextColor,
-  intentionTint,
+  intentionTintFromCatalog,
   useIntentionText,
 } from './intentions'
 
@@ -378,8 +376,17 @@ function PrayerRequestItem({
     ...(selected
       ? { background: intentionGradient(request.intention?.slug) }
       : {
-          background: intentionTint(request.intention?.slug),
-          borderColor: intentionBorder(request.intention?.slug),
+          // This space's own colour for the intention — `color`, as the
+          // catalog sends it — not the app's fixed-six palette: a request
+          // tagged Metta reads as whatever this space has Metta set to.
+          background: intentionTintFromCatalog(
+            request.intention?.slug,
+            request.intention?.color,
+          ),
+          borderColor: intentionBorderFromCatalog(
+            request.intention?.slug,
+            request.intention?.color,
+          ),
         }),
   }
 
@@ -791,8 +798,8 @@ function Composer({
           style={
             showIntentions
               ? {
-                  backgroundColor: intentionComposerTint(chosen, chosenOption?.color),
-                  borderColor: intentionComposerBorder(chosen, chosenOption?.color),
+                  backgroundColor: intentionTintFromCatalog(chosen, chosenOption?.color),
+                  borderColor: intentionBorderFromCatalog(chosen, chosenOption?.color),
                 }
               : undefined
           }
