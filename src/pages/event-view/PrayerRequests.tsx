@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -561,13 +561,10 @@ function PrayerRequestItem({
 
 function Composer({
   eventId,
-  active,
   onRequireIdentity,
   onPosted,
 }: {
   eventId: string
-  /** Whether the writer has just come to the requests. */
-  active: boolean
   onRequireIdentity: (then: () => void) => void
   onPosted: (request: PrayerRequest) => void
 }) {
@@ -575,17 +572,10 @@ function Composer({
   const intentionText = useIntentionText()
   const { hasIdentity, guest } = useAuth()
   const [body, setBody] = useState('')
-  /** The box itself, so the + at its end can put the caret in it. */
-  const input = useRef<HTMLTextAreaElement>(null)
 
-  // Ready to write on arrival: on load where the requests are in view (the
-  // side column on a wide screen), and when the requests' tab opens on a
-  // phone. A hidden box (`display: none`, the phone's other tabs) cannot take
-  // focus, so it is skipped rather than focused out of sight.
-  useEffect(() => {
-    const box = input.current
-    if (box && box.offsetParent !== null) box.focus({ preventScroll: true })
-  }, [active])
+  // Deliberately not focused on arrival: the box opens into its larger form
+  // only when the writer taps into it, so the page does not open with a
+  // keyboard up or a form already unfolded.
   /**
    * The intention the writer picked, or null for "whatever this space opens
    * on" — Metta. Held as an override rather than seeded with that default,
@@ -636,9 +626,11 @@ function Composer({
 
   /** The intention the request will carry: the writer's pick, else Metta. */
   const chosen = intention ?? defaultIntentionSlug(intentionOptions)
-  /** Its own row from the catalog, for the colour this space gave it —
-   * undefined only for the moment before the catalog has loaded. */
-  const chosenOption = intentionOptions.find((option) => option.slug === chosen)
+
+  /** The colour the request will carry; the box takes its tint and edge from it. */
+  const chosenColor =
+    intentionOptions.find((option) => option.slug === chosen)?.color ||
+    intentionBorderFromCatalog(chosen, undefined)
 
   const trimmed = body.trim()
 
@@ -682,7 +674,7 @@ function Composer({
 
   return (
     <form
-      className="flex flex-col gap-2 border-b border-[#ECECEC] px-4 py-3"
+      className="flex flex-col border-b border-[#ECECEC] px-4 py-3"
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
         // Focus moving from the box to an intention button, or back, is
@@ -694,15 +686,19 @@ function Composer({
         submit()
       }}
     >
-      {showIntentions && intentionOptions.length > 0 && (
-        /* Between the panel's own heading above and the box below, and only
-           while the composer is in use: the intentions as their own
-           colours, named underneath — the colour is
-           what the request is marked with once posted, so choosing one
-           should show it, not a word in a list. One is always chosen —
-           Metta until the writer says otherwise — so tapping the chosen one
-           again leaves it alone rather than clearing it. */
-        <fieldset
+      {intentionOptions.length > 0 && (
+        /* Always mounted and opened by animating its row height from 0, so
+           the form unfolds instead of jumping; `inert` while closed keeps
+           the hidden buttons out of the tab order. */
+        <div
+          inert={!showIntentions}
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+            showIntentions ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+          )}
+        >
+          <div className="min-h-0 overflow-hidden pb-2">
+          <fieldset
           className="flex flex-col gap-2"
           // A tap on a disc must not pull focus off the form first: the
           // blur check above only sees it land on the disc if this runs.
@@ -779,40 +775,39 @@ function Composer({
             })}
           </div>
         </fieldset>
+          </div>
+        </div>
       )}
 
       <div className="relative">
         <textarea
-          ref={input}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           maxLength={BODY_MAX_LENGTH}
-          rows={open ? 3 : 1}
           placeholder={t('prayerRequests.composerPlaceholder')}
           aria-label={t('prayerRequests.composerPlaceholder')}
-          // Tinted to the intention the request will carry — Metta until
-          // the writer picks another — only while the composer is in use;
-          // at rest the box is plain. A lighter wash of that intention's own
-          // catalog colour (this space's own row, not the app's fixed
-          // palette), light enough that the words being typed still lead.
+          // In use: a very light wash of the intention's own colour and a
+          // darker shade of it for the edge, mixed in CSS from the catalog
+          // colour so each space's own palette is honoured.
           style={
             showIntentions
               ? {
-                  backgroundColor: intentionTintFromCatalog(chosen, chosenOption?.color),
-                  borderColor: intentionBorderFromCatalog(chosen, chosenOption?.color),
+                  backgroundColor: `color-mix(in srgb, ${chosenColor} 12%, white)`,
+                  borderColor: `color-mix(in srgb, ${chosenColor} 60%, black)`,
                 }
               : undefined
           }
           className={cn(
-            'block w-full resize-none rounded-md border p-2 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            !showIntentions && 'border-[#ECECEC]',
-            // Room at the foot of the box for the count and the submit
-            // button, now that they sit inside it rather than below.
-            open && 'pb-9',
+            'block w-full resize-none rounded-md border p-2 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none',
+            // Height is animated, which `rows` cannot be: one line at rest,
+            // a modest box in use with room for the count and the post
+            // button inside its foot.
+            'transition-[height,background-color,border-color,padding] duration-300 ease-out motion-reduce:transition-none',
+            showIntentions ? 'h-28 pb-11' : 'h-[38px] border-[#ECECEC]',
           )}
         />
-        {open && (
-          <div className="absolute inset-x-2 bottom-2 flex items-center justify-end gap-2">
+        {showIntentions && (
+          <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-end gap-2">
             <span className="text-xs text-muted-foreground">
               {body.length}/{BODY_MAX_LENGTH}
             </span>
@@ -836,12 +831,8 @@ export function PrayerRequests({
   selectedIds,
   onToggleSelected,
   selectable,
-  active,
 }: {
   eventId: string
-  /** Whether the requests are the tab on screen; the composer takes focus
-   * when they become so. */
-  active: boolean
   /** The live stream's language: requests are listed translated into it. */
   language: PrayerLanguage
   /**
@@ -1040,7 +1031,6 @@ export function PrayerRequests({
 
       <Composer
         eventId={eventId}
-        active={active}
         onRequireIdentity={requireIdentity}
         onPosted={handlePosted}
       />

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
@@ -359,7 +359,9 @@ function ChantButton({
 const EventView = () => {
   const { t, i18n } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   /**
    * The language this page is read in: what the event's own text is asked
    * for, and what the requests are translated into.
@@ -379,10 +381,16 @@ const EventView = () => {
   const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
   // Narrow screens show one pane at a time, switched from the bottom bar;
-  // from `lg` up they are all on screen and this is ignored. It opens on the
-  // stream: the video lives in that pane and nowhere else, so opening
-  // anywhere else would be arriving at a live ceremony with no ceremony.
-  const [tab, setTab] = useState<EventTab>('live')
+  // from `lg` up they are all on screen and this is ignored. The stream is
+  // the base page and opens first: the video lives in that pane and nowhere
+  // else, so opening anywhere else would be arriving at a live ceremony with
+  // no ceremony.
+  //
+  // The pane is in the URL (`?tab=paritta`) so the phone's back button steps
+  // from the requests to the stream instead of leaving the event; on the
+  // stream it behaves as usual.
+  const tabParam = params.get('tab')
+  const tab: EventTab = tabParam === 'paritta' || tabParam === 'app' ? tabParam : 'live'
 
   /**
    * Requests ticked for a chant (sample.md 2 and 6).
@@ -478,8 +486,36 @@ const EventView = () => {
     if (next !== tab) {
       track('event_tab_open', { wb_event_id: eventId, tab: next })
     }
-    setTab(next)
     closeChant()
+    if (next === tab) return
+    if (next === 'live') {
+      // Back to the base page. If this visit pushed the pane on top of it,
+      // step back so the history does not grow a loop of live > paritta >
+      // live; otherwise (arrived straight on a pane's link) replace it.
+      if (location.state?.pushedFromLive) navigate(-1)
+      else
+        setParams(
+          (prev) => {
+            const out = new URLSearchParams(prev)
+            out.delete('tab')
+            return out
+          },
+          { replace: true },
+        )
+      return
+    }
+    setParams(
+      (prev) => {
+        const out = new URLSearchParams(prev)
+        out.set('tab', next)
+        return out
+      },
+      // From the stream a pane is a new step (back returns to the stream);
+      // between panes it swaps in place, so back still goes to the stream.
+      tab === 'live'
+        ? { state: { pushedFromLive: true } }
+        : { replace: true, state: location.state },
+    )
   }
 
   // Pinned to the whole frame and never moved, so it measures the frame
@@ -793,13 +829,11 @@ const EventView = () => {
                   <img
                     src={parittaOffering}
                     alt=""
-                    // A fixed 16:9 banner. The art is already composed wide
-                    // (2.5:1, a crowd either side of the family and the
-                    // monks), so `object-cover` only trims a sliver of that
-                    // crowd off the left and right rather than any of the
-                    // scene itself; the background colour is a fallback for
-                    // the sliver of a gap that would show while this or a
-                    // future image is still loading.
+                    // A fixed 5:2 banner, the art's own proportions (a crowd
+                    // either side of the family and the monks), so nothing
+                    // is cropped and it takes far less height than the 16:9
+                    // frame it replaced; the background colour is a fallback
+                    // while the image loads.
                     // On a phone it opens the tab, so it cancels the scroll
                     // region's 40px top padding and the grid's side padding,
                     // to sit flush with the screen edges with no gap above.
@@ -807,13 +841,12 @@ const EventView = () => {
                     // it — same corner radius, same hairline border — so
                     // the two read as a matched pair rather than one of
                     // them looking slightly off.
-                    className="block aspect-video w-full shrink-0 rounded-lg bg-[#fcf0db] object-cover max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]"
+                    className="block aspect-[5/2] w-full shrink-0 rounded-lg bg-[#fcf0db] object-cover max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]"
                   />
                 )}
 
                 <PrayerRequests
                   eventId={data.id}
-                  active={tab === 'paritta'}
                   language={prayerLanguage}
                   selectedIds={new Set(chantSelection.keys())}
                   onToggleSelected={toggleChantSelection}
