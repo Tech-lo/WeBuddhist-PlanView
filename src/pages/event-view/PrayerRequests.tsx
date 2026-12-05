@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -866,6 +866,7 @@ export function PrayerRequests({
   const [dialogOpen, setDialogOpen] = useState(false)
   const pendingAction = useRef<(() => void) | null>(null)
   const [prayError, setPrayError] = useState<string>()
+  const [filter, setFilter] = useState<'newest' | 'mine'>('newest')
 
   // The caller's identity changes my_prayer_count, so it is part of the key.
   const viewer = user?.uid ?? guest?.key ?? 'anonymous'
@@ -974,11 +975,24 @@ export function PrayerRequests({
     queryClient.invalidateQueries({ queryKey: ['eventPrayerRequests', eventId] })
   }
 
-  const requests = useMemo(
+  const allRequests = useMemo(
     () => data?.pages.flatMap((page) => page.prayer_requests) ?? [],
     [data],
   )
-  const total = data?.pages[0]?.total ?? 0
+  // Signing out while on "Mine" falls back to everyone's.
+  const showingMine = filter === 'mine' && hasIdentity
+  const requests = useMemo(
+    () => (showingMine ? allRequests.filter((request) => request.is_mine) : allRequests),
+    [allRequests, showingMine],
+  )
+  const total = showingMine ? requests.length : (data?.pages[0]?.total ?? 0)
+
+  // The server has no "mine" filter, so the viewer's own requests are found
+  // by walking the list; keep loading until it is all in, so the filter and
+  // its count are complete rather than whatever the first page held.
+  useEffect(() => {
+    if (showingMine && hasNextPage && !isFetchingNextPage) fetchNextPage()
+  }, [showingMine, hasNextPage, isFetchingNextPage, fetchNextPage])
 
 
   return (
@@ -988,13 +1002,6 @@ export function PrayerRequests({
     <section className="flex flex-col overflow-hidden rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
       <header className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
         <div className="flex min-w-0 items-baseline gap-2">
-          {total > 0 && (
-            // A badge, so the number reads as the title's count rather than
-            // as stray grey text beside it.
-            <span className="shrink-0 rounded-full bg-[#362a26] px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
-              {total}
-            </span>
-          )}
           <h2 className="truncate text-base font-medium text-[#3D3D3A]">
             {t('prayerRequests.title')}
           </h2>
@@ -1025,6 +1032,33 @@ export function PrayerRequests({
         onRequireIdentity={requireIdentity}
         onPosted={handlePosted}
       />
+
+      <div className="flex items-center justify-between gap-2 px-4 pb-2">
+        {/* Newest is everyone's, newest first, as the server sends it. */}
+        <div role="group" className="flex items-center gap-1.5">
+          {(['newest', ...(hasIdentity ? (['mine'] as const) : [])] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={(showingMine ? 'mine' : 'newest') === key}
+              onClick={() => setFilter(key)}
+              className={cn(
+                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                (showingMine ? 'mine' : 'newest') === key
+                  ? 'border-[#362a26] bg-[#362a26] text-white'
+                  : 'border-[#e6dfd3] bg-[#faf7f2] text-[#3D3D3A] hover:bg-[#f1ebe0]',
+              )}
+            >
+              {t(key === 'mine' ? 'prayerRequests.filterMine' : 'prayerRequests.filterNewest')}
+            </button>
+          ))}
+        </div>
+        {total > 0 && (
+          <p className="text-xs font-medium text-[#3D3D3A]">
+            {t('prayerRequests.totalCount', { count: total })}
+          </p>
+        )}
+      </div>
 
       <div className="flex-1 overflow-y-auto px-4">
         {prayError && <p className="pt-3 text-xs text-destructive">{prayError}</p>}

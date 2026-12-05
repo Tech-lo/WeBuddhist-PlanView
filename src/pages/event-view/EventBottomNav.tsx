@@ -85,7 +85,7 @@ function EventBottomNav({
     cn(
       // A tall line box: Tibetan stacks vowels and subjoined letters well
       // above and below the line, and a tight one clips them.
-      'w-full truncate text-center text-[11px] leading-[1.9]',
+      'w-full truncate text-center text-[11px] leading-[1.9] tracking-wider',
       active && 'font-bold',
     )
 
