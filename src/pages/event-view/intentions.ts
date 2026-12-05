@@ -150,6 +150,19 @@ export function intentionTintFromCatalog(
   return lightenColor(color || intentionTint(slug), 0.45)
 }
 
+/**
+ * The resting card's background as a gradient: the intention's own tint at
+ * one corner, fading to a paler shade of the same colour at the other, so the
+ * card keeps its colour as the base rather than turning into another one.
+ */
+export function intentionTintGradientFromCatalog(
+  slug: string | null | undefined,
+  color: string | null | undefined,
+): string {
+  const base = intentionTintFromCatalog(slug, color)
+  return `linear-gradient(45deg, ${base} 0%, color-mix(in srgb, ${base} 25%, white) 100%)`
+}
+
 /** The border to match `intentionTintFromCatalog`. */
 export function intentionBorderFromCatalog(
   slug: string | null | undefined,

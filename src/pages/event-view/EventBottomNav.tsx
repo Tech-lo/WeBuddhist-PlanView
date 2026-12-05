@@ -36,7 +36,7 @@ function Indicator({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-[#f34645] os-dark:bg-[#ff8a87]"
+      className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-white"
     />
   )
 }
@@ -74,13 +74,11 @@ function EventBottomNav({
   const { t } = useTranslation()
   const wordedT = useWordedT()
 
-  const itemClass = (active: boolean) =>
+  const itemClass =
     cn(
       'relative flex h-full flex-1 flex-col items-center justify-end gap-1 px-1 pb-2 pt-3',
       'transition-colors',
-      active
-        ? 'text-[#f34645] os-dark:text-[#ff8a87]'
-        : 'text-[#8a847e] hover:text-[#222222] os-dark:text-[#b4a9a2] os-dark:hover:text-white',
+      'text-white',
     )
 
   const labelClass = (active: boolean) =>
@@ -95,7 +93,7 @@ function EventBottomNav({
   const pillClass = (active: boolean) =>
     cn(
       'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-      active ? 'bg-[#f34645]/12 os-dark:bg-[#ff8a87]/20' : 'bg-transparent',
+      active ? 'bg-white/25' : 'bg-transparent',
     )
 
   return (
@@ -107,15 +105,14 @@ function EventBottomNav({
         // between them switches nothing.
         'lg:hidden',
         'z-40 flex h-16 shrink-0 items-stretch pb-[env(safe-area-inset-bottom)]',
-        'border-t border-[#f0e4d2] bg-[#fffaf2]',
-        'os-dark:border-transparent os-dark:bg-[#362a26]',
+        'border-t border-transparent bg-[#362a26]',
       )}
     >
       <button
         type="button"
         onClick={() => onTabChange('paritta')}
         aria-current={tab === 'paritta' ? 'page' : undefined}
-        className={itemClass(tab === 'paritta')}
+        className={itemClass}
       >
         <Indicator on={tab === 'paritta'} />
         <span className={pillClass(tab === 'paritta')}>
@@ -130,7 +127,7 @@ function EventBottomNav({
         type="button"
         onClick={() => onTabChange('live')}
         aria-current={tab === 'live' ? 'page' : undefined}
-        className={itemClass(tab === 'live')}
+        className={itemClass}
       >
         <Indicator on={tab === 'live'} />
         <span className={pillClass(tab === 'live')}>
@@ -152,7 +149,7 @@ function EventBottomNav({
           type="button"
           onClick={() => onTabChange('app')}
           aria-current={tab === 'app' ? 'page' : undefined}
-          className={itemClass(tab === 'app')}
+          className={itemClass}
         >
           <Indicator on={tab === 'app'} />
           <span className={pillClass(tab === 'app')}>

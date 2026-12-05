@@ -39,7 +39,7 @@ import {
   intentionInk,
   type IntentionCardStyle,
   intentionTextColor,
-  intentionTintFromCatalog,
+  intentionTintGradientFromCatalog,
   useIntentionText,
 } from './intentions'
 
@@ -379,7 +379,7 @@ function PrayerRequestItem({
           // This space's own colour for the intention — `color`, as the
           // catalog sends it — not the app's fixed-six palette: a request
           // tagged Metta reads as whatever this space has Metta set to.
-          background: intentionTintFromCatalog(
+          background: intentionTintGradientFromCatalog(
             request.intention?.slug,
             request.intention?.color,
           ),
@@ -784,7 +784,7 @@ function Composer({
         </div>
       )}
 
-      <div className="relative">
+      <div className="relative px-3 py-3">
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -803,16 +803,16 @@ function Composer({
               : undefined
           }
           className={cn(
-            'block w-full resize-none rounded-none border-x-0 border-y p-4 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none',
+            'block w-full resize-none rounded-2xl border p-4 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none',
             // Height is animated, which `rows` cannot be: one line at rest,
             // a modest box in use with room for the count and the post
             // button inside its foot.
             'transition-[height,background-color,border-color,padding] duration-300 ease-out motion-reduce:transition-none',
-            showIntentions ? 'h-32 pb-12' : 'h-14 border-[#cfc8be] bg-[#faf7f2]',
+            showIntentions ? 'h-32 pb-12' : 'h-14 border-[#e6dfd3] bg-[#faf7f2]',
           )}
         />
         {showIntentions && (
-          <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-end gap-2">
+          <div className="absolute inset-x-6 bottom-5 flex items-center justify-end gap-2">
             <span className="text-xs text-muted-foreground">
               {body.length}/{BODY_MAX_LENGTH}
             </span>
@@ -988,12 +988,16 @@ export function PrayerRequests({
     <section className="flex flex-col overflow-hidden rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
       <header className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
         <div className="flex min-w-0 items-baseline gap-2">
+          {total > 0 && (
+            // A badge, so the number reads as the title's count rather than
+            // as stray grey text beside it.
+            <span className="shrink-0 rounded-full bg-[#362a26] px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
+              {total}
+            </span>
+          )}
           <h2 className="truncate text-base font-medium text-[#3D3D3A]">
             {t('prayerRequests.title')}
           </h2>
-          {total > 0 && (
-            <span className="text-sm text-muted-foreground">{total}</span>
-          )}
         </div>
 
         {/* This tab's own language control, on a phone only: the requests
