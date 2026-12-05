@@ -197,12 +197,16 @@ function LiveVideo({
 
   if (!current) return null
 
-  // A language with a single stream needs no more than its own name on the
-  // button; one with several also needs to say which stream.
-  const perLanguage = new Map<string, number>()
-  for (const { language: lng } of entries) {
-    perLanguage.set(lng, (perLanguage.get(lng) ?? 0) + 1)
-  }
+  // One link per language, not one per stream: a language with more than one
+  // stream behind it is still a single choice here, its first stream by
+  // display order.
+  const languageEntries = (() => {
+    const byLanguage = new Map<string, (typeof entries)[number]>()
+    for (const entry of entries) {
+      if (!byLanguage.has(entry.language)) byLanguage.set(entry.language, entry)
+    }
+    return [...byLanguage.values()]
+  })()
 
   /** Play `video`, and take the page's language with it. */
   const pickStream = (video: EventYoutube, lng: string) => {
@@ -229,56 +233,50 @@ function LiveVideo({
       />
 
       {/* The stream picker and the per-language picker are the same
-          control: an event's streams are one per language, give or take a
-          second stream in the same one. A phone gets this tab's globe, a
-          wide screen the whole row of streams named. */}
-      {entries.length > 1 ? (
+          control: one link per language the event streams in. A phone gets
+          this tab's globe, a wide screen the languages stacked in rows. */}
+      {languageEntries.length > 1 ? (
         <>
-          {/* The phone's: a globe, the chosen language and a chevron, the streams inside it. The row of
-              pills below needs more width than a phone has once the names
-              are in five scripts. */}
+          {/* The phone's: a globe, the chosen language and a chevron, the
+              languages inside it. */}
           <div className="flex px-4 lg:hidden">
             <LanguageMenu
               align="start"
               showValue
               className="-ml-3"
               label={t('eventView.videoLanguage')}
-              items={entries.map(({ video, language: lng, index }) => ({
-                value: video.id,
+              items={languageEntries.map(({ language: lng }) => ({
+                value: lng,
                 language: lng,
                 label: nativeLanguageName(lng),
-                // Which stream, but only where saying the language would
-                // not be enough to tell them apart.
-                note:
-                  (perLanguage.get(lng) ?? 0) > 1
-                    ? video.label || t('eventView.videoFallback', { index })
-                    : undefined,
               }))}
-              value={current.video.id}
-              onPick={(id) => {
-                const picked = entries.find((e) => e.video.id === id)
+              value={current.language}
+              onPick={(lng) => {
+                const picked = languageEntries.find((e) => e.language === lng)
                 if (picked) pickStream(picked.video, picked.language)
               }}
             />
           </div>
 
-          {/* `lg` and up: one pill for every stream, each labelled with its
-              own language. A globe leads the row in place of the word
+          {/* `lg` and up: the languages stacked one to a row, rather than
+              side by side, a globe leading them in place of the word
               "language", which nobody should have to be able to read. */}
-          <div className="hidden flex-wrap items-center gap-2 lg:flex">
-            <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
-            <span className="sr-only">{t('eventView.videoLanguage')}</span>
+          <div className="hidden flex-col items-start gap-2 lg:flex">
+            <div className="flex items-center gap-2 text-[#222222]">
+              <Globe className="size-5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{t('eventView.videoLanguage')}</span>
+            </div>
 
-            {entries.map(({ video, language: lng, index }) => {
-              const on = video.id === current.video.id
+            {languageEntries.map(({ video, language: lng }) => {
+              const on = lng === current.language
               return (
                 <button
-                  key={video.id}
+                  key={lng}
                   type="button"
                   aria-pressed={on}
                   onClick={() => pickStream(video, lng)}
                   className={cn(
-                    'flex h-9 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
+                    'flex h-9 w-full items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
                     on
                       ? 'bg-[#1a1a1a] font-semibold text-white'
                       : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
@@ -287,11 +285,6 @@ function LiveVideo({
                   <span lang={lng} className={contentLanguageFontClass(lng)}>
                     {nativeLanguageName(lng)}
                   </span>
-                  {(perLanguage.get(lng) ?? 0) > 1 && (
-                    <span className="opacity-70">
-                      {video.label || t('eventView.videoFallback', { index })}
-                    </span>
-                  )}
                 </button>
               )
             })}
@@ -603,7 +596,8 @@ const EventView = () => {
 
             {data && (
             /* Desktop: details left, requests in a sticky sidebar on the right.
-               Mobile: one column, the panes switched from the bottom bar. */
+               Mobile: one column, the panes switched from the bottom bar
+               (whose own button order is independent — see EventBottomNav). */
             <div className="px-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
               {/* The stream pane: the video and everything about the event.
                   On a phone it is one of the three tabs; from `lg` up it is
@@ -764,13 +758,19 @@ const EventView = () => {
                   <img
                     src={parittaOffering}
                     alt=""
-                    // A fixed, wide-banner height: the source art is close to
-                    // square, so left at its own aspect ratio it would read as
-                    // a tall block instead of a strip above the requests.
-                    // On a phone it opens the tab, so it cancels half of the
-                    // scroll region's 40px top padding (leaving 20px) and the
-                    // grid's side padding, to sit flush with the screen edges.
-                    className="block h-40 w-full shrink-0 rounded-lg object-cover object-top max-lg:-mx-4 max-lg:-mt-5 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none md:h-56"
+                    // A fixed 16:9 banner: the source art is close to square,
+                    // so left at its own aspect ratio it would read as a tall
+                    // block instead of a strip above the requests.
+                    // `object-contain` keeps the whole illustration (cropping
+                    // it would lose the family or the monks); the art's own
+                    // background is a near-white cream that already fades to
+                    // its edges, so filling the letterboxed sides with that
+                    // same tone (sampled from its corner pixels) reads as one
+                    // continuous image rather than a framed picture.
+                    // On a phone it opens the tab, so it cancels the scroll
+                    // region's 40px top padding and the grid's side padding,
+                    // to sit flush with the screen edges with no gap above.
+                    className="block aspect-video w-full shrink-0 rounded-lg bg-[#fcf0db] object-contain max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none"
                   />
                 )}
 

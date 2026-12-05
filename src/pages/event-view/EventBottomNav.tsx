@@ -43,7 +43,8 @@ function Indicator({ on }: { on: boolean }) {
 
 /**
  * The bar along the foot of the page: the requests, the stream, and the way
- * into the app. The stream comes first, the tab the page opens on.
+ * into the app, in that order. The stream is still the tab the page opens
+ * on, even though its button is no longer first.
  *
  * Taken from the ceremony design, and following the device's own light or
  * dark setting (`os-dark:`, keyed to `prefers-color-scheme`; the app's `dark`
@@ -112,6 +113,21 @@ function EventBottomNav({
     >
       <button
         type="button"
+        onClick={() => onTabChange('paritta')}
+        aria-current={tab === 'paritta' ? 'page' : undefined}
+        className={itemClass(tab === 'paritta')}
+      >
+        <Indicator on={tab === 'paritta'} />
+        <span className={pillClass(tab === 'paritta')}>
+          <AnjaliIcon className="size-[22px]" />
+        </span>
+        <span className={labelClass(tab === 'paritta')}>
+          {wordedT('eventView.tabs.requests')}
+        </span>
+      </button>
+
+      <button
+        type="button"
         onClick={() => onTabChange('live')}
         aria-current={tab === 'live' ? 'page' : undefined}
         className={itemClass(tab === 'live')}
@@ -128,21 +144,6 @@ function EventBottomNav({
             </span>
           )}
           <span className="truncate">{t('eventView.tabs.live')}</span>
-        </span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onTabChange('paritta')}
-        aria-current={tab === 'paritta' ? 'page' : undefined}
-        className={itemClass(tab === 'paritta')}
-      >
-        <Indicator on={tab === 'paritta'} />
-        <span className={pillClass(tab === 'paritta')}>
-          <AnjaliIcon className="size-[22px]" />
-        </span>
-        <span className={labelClass(tab === 'paritta')}>
-          {wordedT('eventView.tabs.requests')}
         </span>
       </button>
 
