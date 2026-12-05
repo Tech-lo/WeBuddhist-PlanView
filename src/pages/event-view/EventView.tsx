@@ -1,4 +1,4 @@
-import { Suspense, lazy, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -22,7 +22,6 @@ import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
-import LanguageMenu from './LanguageMenu'
 import InAppPane from './InAppPane'
 import parittaOffering from '@/assets/images/paritta-offering.webp'
 import { SHOW_GET_APP } from '@/lib/app-store'
@@ -195,8 +194,6 @@ function LiveVideo({
     entries.find((e) => e.video.id === selectedVideoId) ??
     entries.find((e) => e.language === language)
 
-  if (!current) return null
-
   // One link per language, not one per stream: a language with more than one
   // stream behind it is still a single choice here, its first stream by
   // display order.
@@ -207,6 +204,30 @@ function LiveVideo({
     }
     return [...byLanguage.values()]
   })()
+
+  /**
+   * Whether the language row has more to scroll to on either side, so the
+   * edge fades below only show where they are true: a phone's scrollbar is
+   * usually invisible, so without this the row's one line would not read as
+   * scrollable at all.
+   */
+  const languageScroll = useRef<HTMLDivElement>(null)
+  const [languageScrollEdges, setLanguageScrollEdges] = useState({ left: false, right: false })
+  const updateLanguageScrollEdges = () => {
+    const el = languageScroll.current
+    if (!el) return
+    setLanguageScrollEdges({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    })
+  }
+  useEffect(() => {
+    updateLanguageScrollEdges()
+    window.addEventListener('resize', updateLanguageScrollEdges)
+    return () => window.removeEventListener('resize', updateLanguageScrollEdges)
+  }, [languageEntries.length])
+
+  if (!current) return null
 
   /** Play `video`, and take the page's language with it. */
   const pickStream = (video: EventYoutube, lng: string) => {
@@ -233,39 +254,18 @@ function LiveVideo({
       />
 
       {/* The stream picker and the per-language picker are the same
-          control: one link per language the event streams in. A phone gets
-          this tab's globe, a wide screen the languages stacked in rows. */}
+          control: one link per language the event streams in, all on one
+          line — a phone scrolls it sideways rather than wrapping or
+          hiding it behind a menu, same as the wide screen. */}
       {languageEntries.length > 1 ? (
-        <>
-          {/* The phone's: a globe, the chosen language and a chevron, the
-              languages inside it. */}
-          <div className="flex px-4 lg:hidden">
-            <LanguageMenu
-              align="start"
-              showValue
-              className="-ml-3"
-              label={t('eventView.videoLanguage')}
-              items={languageEntries.map(({ language: lng }) => ({
-                value: lng,
-                language: lng,
-                label: nativeLanguageName(lng),
-              }))}
-              value={current.language}
-              onPick={(lng) => {
-                const picked = languageEntries.find((e) => e.language === lng)
-                if (picked) pickStream(picked.video, picked.language)
-              }}
-            />
-          </div>
-
-          {/* `lg` and up: the languages stacked one to a row, rather than
-              side by side, a globe leading them in place of the word
-              "language", which nobody should have to be able to read. */}
-          <div className="hidden flex-col items-start gap-2 lg:flex">
-            <div className="flex items-center gap-2 text-[#222222]">
-              <Globe className="size-5 shrink-0" aria-hidden="true" />
-              <span className="sr-only">{t('eventView.videoLanguage')}</span>
-            </div>
+        <div className="relative">
+          <div
+            ref={languageScroll}
+            onScroll={updateLanguageScrollEdges}
+            className="flex items-center gap-2 overflow-x-auto max-lg:px-4"
+          >
+            <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
+            <span className="sr-only">{t('eventView.videoLanguage')}</span>
 
             {languageEntries.map(({ video, language: lng }) => {
               const on = lng === current.language
@@ -276,7 +276,7 @@ function LiveVideo({
                   aria-pressed={on}
                   onClick={() => pickStream(video, lng)}
                   className={cn(
-                    'flex h-9 w-full items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
+                    'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
                     on
                       ? 'bg-[#1a1a1a] font-semibold text-white'
                       : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
@@ -289,7 +289,24 @@ function LiveVideo({
               )
             })}
           </div>
-        </>
+
+          {/* A scrollbar alone (thin, often invisible on a phone until it
+              is already moving) does not say a one-line row has more to
+              it. A fade at whichever edge still has something past it
+              does, and clears once that edge is reached. */}
+          {languageScrollEdges.left && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent"
+            />
+          )}
+          {languageScrollEdges.right && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent"
+            />
+          )}
+        </div>
       ) : (
         // Nothing to choose between, so no control at either width — but
         // the one stream still says which language it is in.
