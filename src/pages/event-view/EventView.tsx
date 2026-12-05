@@ -24,6 +24,7 @@ import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
 import LanguageMenu from './LanguageMenu'
 import InAppPane from './InAppPane'
+import parittaOffering from '@/assets/images/paritta-offering.png'
 import { SHOW_GET_APP } from '@/lib/app-store'
 import EventShareButton from './EventShareButton'
 import ChantSheet from './ChantSheet'
@@ -749,8 +750,22 @@ const EventView = () => {
                   </div>
                 )}
 
+                {/* Pali-tradition (Theravada) spaces only: the offering of
+                    paritta, above where the requests are made. */}
+                {wordingForTradition(data.group_tradition?.code) === 'paritta' && (
+                  <img
+                    src={parittaOffering}
+                    alt=""
+                    // On a phone it opens the tab, so it cancels half of the
+                    // scroll region's 40px top padding (leaving 20px) and the
+                    // grid's side padding, to sit flush with the screen edges.
+                    className="block h-auto w-full shrink-0 object-contain max-lg:-mx-4 max-lg:-mt-5 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none"
+                  />
+                )}
+
                 <PrayerRequests
                   eventId={data.id}
+                  active={tab === 'paritta'}
                   language={prayerLanguage}
                   selectedIds={new Set(chantSelection.keys())}
                   onToggleSelected={toggleChantSelection}

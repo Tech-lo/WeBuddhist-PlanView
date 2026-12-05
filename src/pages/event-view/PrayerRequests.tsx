@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -555,10 +555,13 @@ function PrayerRequestItem({
 
 function Composer({
   eventId,
+  active,
   onRequireIdentity,
   onPosted,
 }: {
   eventId: string
+  /** Whether the writer has just come to the requests. */
+  active: boolean
   onRequireIdentity: (then: () => void) => void
   onPosted: (request: PrayerRequest) => void
 }) {
@@ -568,6 +571,15 @@ function Composer({
   const [body, setBody] = useState('')
   /** The box itself, so the + at its end can put the caret in it. */
   const input = useRef<HTMLTextAreaElement>(null)
+
+  // Ready to write on arrival: on load where the requests are in view (the
+  // side column on a wide screen), and when the requests' tab opens on a
+  // phone. A hidden box (`display: none`, the phone's other tabs) cannot take
+  // focus, so it is skipped rather than focused out of sight.
+  useEffect(() => {
+    const box = input.current
+    if (box && box.offsetParent !== null) box.focus({ preventScroll: true })
+  }, [active])
   /**
    * The intention the writer picked, or null for "whatever this space opens
    * on" — Metta. Held as an override rather than seeded with that default,
@@ -810,8 +822,12 @@ export function PrayerRequests({
   selectedIds,
   onToggleSelected,
   selectable,
+  active,
 }: {
   eventId: string
+  /** Whether the requests are the tab on screen; the composer takes focus
+   * when they become so. */
+  active: boolean
   /** The live stream's language: requests are listed translated into it. */
   language: PrayerLanguage
   /**
@@ -1006,6 +1022,7 @@ export function PrayerRequests({
 
       <Composer
         eventId={eventId}
+        active={active}
         onRequireIdentity={requireIdentity}
         onPosted={handlePosted}
       />
