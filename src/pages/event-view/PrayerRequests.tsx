@@ -662,13 +662,16 @@ function Composer({
   }
 
   /**
-   * The box takes its intention's colour only while the composer is in use —
-   * the textarea itself focused, or an intention button just clicked (which
-   * moves focus to the button, still inside this form). At rest, before
-   * either, it is a plain field like any other, so the colour reads as "you
-   * are writing under this intention" rather than decoration.
+   * Whether the composer is in use — the textarea itself focused, or an
+   * intention button just clicked (which moves focus to the button, still
+   * inside this form) — rather than sitting at rest as a single closed line.
+   * Both the intention picker's own visibility and the box's colour follow
+   * this, so the picker appears exactly when there is a colour for it to
+   * set, and collapses away again once the writer is done rather than
+   * sitting permanently under the panel's heading.
    */
   const [focused, setFocused] = useState(false)
+  const showIntentions = focused || open
 
   return (
     <form
@@ -684,9 +687,10 @@ function Composer({
         submit()
       }}
     >
-      {intentionOptions.length > 0 && (
-        /* Between the panel's own heading above and the box below: the
-           intentions as their own colours, named underneath — the colour is
+      {showIntentions && intentionOptions.length > 0 && (
+        /* Between the panel's own heading above and the box below, and only
+           while the composer is in use: the intentions as their own
+           colours, named underneath — the colour is
            what the request is marked with once posted, so choosing one
            should show it, not a word in a list. One is always chosen —
            Metta until the writer says otherwise — so tapping the chosen one
@@ -785,7 +789,7 @@ function Composer({
           // catalog colour (this space's own row, not the app's fixed
           // palette), light enough that the words being typed still lead.
           style={
-            focused
+            showIntentions
               ? {
                   backgroundColor: intentionComposerTint(chosen, chosenOption?.color),
                   borderColor: intentionComposerBorder(chosen, chosenOption?.color),
@@ -794,7 +798,7 @@ function Composer({
           }
           className={cn(
             'block w-full resize-none rounded-md border p-2 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            !focused && 'border-[#ECECEC]',
+            !showIntentions && 'border-[#ECECEC]',
             // Room at the foot of the box for the count and the submit
             // button, now that they sit inside it rather than below.
             open && 'pb-9',

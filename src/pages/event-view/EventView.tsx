@@ -762,7 +762,13 @@ const EventView = () => {
                   // column: it is measured from the shell's height less the
                   // header, so the panel and the bar together fit the screen
                   // rather than the panel alone.
-                  'lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-5rem)] lg:flex-col lg:gap-3',
+                  // `top-0`, not a few rem down: inside this scroll region's
+                  // own padding, any positive offset here is also a gap
+                  // sticky opens up below the top the moment the page loads
+                  // (confirmed against the live page) — its banner would
+                  // start that many pixels lower than the video beside it,
+                  // the two sharing one grid row though they are.
+                  'lg:sticky lg:top-0 lg:flex lg:max-h-[calc(100dvh-5rem)] lg:flex-col lg:gap-3',
                   // On a phone the app pane has its own tab, so a visit to
                   // the app tab must not show this column too.
                   tab !== 'paritta' && 'max-lg:hidden',
@@ -797,7 +803,11 @@ const EventView = () => {
                     // On a phone it opens the tab, so it cancels the scroll
                     // region's 40px top padding and the grid's side padding,
                     // to sit flush with the screen edges with no gap above.
-                    className="block aspect-video w-full shrink-0 rounded-lg bg-[#fcf0db] object-cover max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none"
+                    // `lg` and up, the same frame as the live video beside
+                    // it — same corner radius, same hairline border — so
+                    // the two read as a matched pair rather than one of
+                    // them looking slightly off.
+                    className="block aspect-video w-full shrink-0 rounded-lg bg-[#fcf0db] object-cover max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]"
                   />
                 )}
 
