@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Globe } from 'lucide-react'
+import { Check, ChevronDown, Globe } from 'lucide-react'
 
 import {
   Popover,
@@ -36,6 +36,7 @@ function LanguageMenu<T extends string>({
   label,
   className,
   align = 'end',
+  showValue = false,
 }: {
   items: readonly LanguageMenuItem<T>[]
   /** The item that is on. */
@@ -45,8 +46,12 @@ function LanguageMenu<T extends string>({
   label: string
   className?: string
   align?: 'start' | 'center' | 'end'
+  /** Show the chosen language's name and a chevron beside the globe, so the
+   * control says what is on rather than only where to change it. */
+  showValue?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const current = items.find((item) => item.value === value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -55,11 +60,26 @@ function LanguageMenu<T extends string>({
           type="button"
           aria-label={label}
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-full text-[#222222] transition-colors hover:bg-[#f3f1ee]',
+            'flex shrink-0 items-center justify-center rounded-full text-[#222222] transition-colors hover:bg-[#f3f1ee]',
+            showValue ? 'h-9 max-w-full gap-1.5 px-3' : 'size-9',
             className,
           )}
         >
-          <Globe className="size-5" aria-hidden="true" />
+          <Globe className="size-5 shrink-0" aria-hidden="true" />
+          {showValue && current && (
+            <>
+              <span
+                lang={current.language}
+                className={cn(
+                  'truncate text-sm font-medium',
+                  contentLanguageFontClass(current.language),
+                )}
+              >
+                {current.label}
+              </span>
+              <ChevronDown className="size-4 shrink-0 opacity-70" aria-hidden="true" />
+            </>
+          )}
         </button>
       </PopoverTrigger>
 

@@ -142,7 +142,7 @@ export default function EventLiveVideo({
   if (!videoId) return <VideoContent content={url} autoPlay={autoPlay} />
 
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-xl border border-[#ECECEC] bg-black">
+    <div className="aspect-video w-full overflow-hidden bg-black max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]">
       <YouTube
         videoId={videoId}
         title="Video"

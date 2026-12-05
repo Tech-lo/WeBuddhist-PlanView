@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Smartphone } from 'lucide-react'
+import { Radio, Smartphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SHOW_GET_APP } from '@/lib/app-store'
 import { useWordedT } from './request-wording'
 
 export type EventTab = 'paritta' | 'live' | 'app'
@@ -35,15 +36,14 @@ function Indicator({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-[#222222] os-dark:bg-[#ffe5d6]"
+      className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-[#f34645] os-dark:bg-[#ff8a87]"
     />
   )
 }
 
 /**
  * The bar along the foot of the page: the requests, the stream, and the way
- * into the app. The stream sits in the middle on a raised disc carrying the
- * space's own mark, the way a live room is the thing you come back to.
+ * into the app. The stream comes first, the tab the page opens on.
  *
  * Taken from the ceremony design, and following the device's own light or
  * dark setting (`os-dark:`, keyed to `prefers-color-scheme`; the app's `dark`
@@ -63,13 +63,12 @@ function Indicator({ on }: { on: boolean }) {
 function EventBottomNav({
   tab,
   onTabChange,
-  avatarUrl,
-  spaceName,
+  live = false,
 }: {
   tab: EventTab
   onTabChange: (tab: EventTab) => void
-  avatarUrl?: string | null
-  spaceName?: string | null
+  /** The event has a stream: the Live tab blinks red so it reads as on air. */
+  live?: boolean
 }) {
   const { t } = useTranslation()
   const wordedT = useWordedT()
@@ -79,8 +78,8 @@ function EventBottomNav({
       'relative flex h-full flex-1 flex-col items-center justify-end gap-1 px-1 pb-2 pt-3',
       'transition-colors',
       active
-        ? 'text-[#222222] os-dark:text-white'
-        : 'text-[#6b6560] hover:text-[#222222] os-dark:text-[#b4a9a2] os-dark:hover:text-white',
+        ? 'text-[#f34645] os-dark:text-[#ff8a87]'
+        : 'text-[#8a847e] hover:text-[#222222] os-dark:text-[#b4a9a2] os-dark:hover:text-white',
     )
 
   const labelClass = (active: boolean) =>
@@ -88,7 +87,14 @@ function EventBottomNav({
       // A tall line box: Tibetan stacks vowels and subjoined letters well
       // above and below the line, and a tight one clips them.
       'w-full truncate text-center text-[11px] leading-[1.9]',
-      active && 'font-semibold',
+      active && 'font-bold',
+    )
+
+  /** The tab's icon sits in a tinted pill when it is the one you are on. */
+  const pillClass = (active: boolean) =>
+    cn(
+      'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+      active ? 'bg-[#f34645]/12 os-dark:bg-[#ff8a87]/20' : 'bg-transparent',
     )
 
   return (
@@ -106,54 +112,56 @@ function EventBottomNav({
     >
       <button
         type="button"
-        onClick={() => onTabChange('paritta')}
-        aria-current={tab === 'paritta' ? 'page' : undefined}
-        className={itemClass(tab === 'paritta')}
-      >
-        <Indicator on={tab === 'paritta'} />
-        <AnjaliIcon className="size-[22px]" />
-        <span className={labelClass(tab === 'paritta')}>
-          {wordedT('eventView.tabs.requests')}
-        </span>
-      </button>
-
-      <button
-        type="button"
         onClick={() => onTabChange('live')}
         aria-current={tab === 'live' ? 'page' : undefined}
         className={itemClass(tab === 'live')}
       >
         <Indicator on={tab === 'live'} />
-        {/* Raised clear of the bar, with a collar in the bar's own colour so
-            it reads as cut out of it rather than laid on top. */}
-        <span className="absolute -top-5 left-1/2 flex size-14 -translate-x-1/2 items-center justify-center overflow-hidden rounded-full bg-[#f34645] ring-[5px] ring-[#fffaf2] os-dark:ring-[#362a26]">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={spaceName ?? ''}
-              className="size-full object-cover"
-            />
-          ) : (
-            <span className="size-5 rounded-full bg-white/90" aria-hidden="true" />
-          )}
+        <span className={pillClass(tab === 'live')}>
+          <Radio className="size-[22px]" aria-hidden="true" />
         </span>
-        <span className={labelClass(tab === 'live')}>
-          {t('eventView.tabs.live')}
+        <span className={cn(labelClass(tab === 'live'), 'flex items-center justify-center gap-1.5')}>
+          {live && (
+            <span className="relative flex size-2 shrink-0" aria-hidden="true">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#f34645] opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-[#f34645]" />
+            </span>
+          )}
+          <span className="truncate">{t('eventView.tabs.live')}</span>
         </span>
       </button>
 
       <button
         type="button"
-        onClick={() => onTabChange('app')}
-        aria-current={tab === 'app' ? 'page' : undefined}
-        className={itemClass(tab === 'app')}
+        onClick={() => onTabChange('paritta')}
+        aria-current={tab === 'paritta' ? 'page' : undefined}
+        className={itemClass(tab === 'paritta')}
       >
-        <Indicator on={tab === 'app'} />
-        <Smartphone className="size-[22px]" />
-        <span className={labelClass(tab === 'app')}>
-          {t('eventView.tabs.inApp')}
+        <Indicator on={tab === 'paritta'} />
+        <span className={pillClass(tab === 'paritta')}>
+          <AnjaliIcon className="size-[22px]" />
+        </span>
+        <span className={labelClass(tab === 'paritta')}>
+          {wordedT('eventView.tabs.requests')}
         </span>
       </button>
+
+      {SHOW_GET_APP && (
+        <button
+          type="button"
+          onClick={() => onTabChange('app')}
+          aria-current={tab === 'app' ? 'page' : undefined}
+          className={itemClass(tab === 'app')}
+        >
+          <Indicator on={tab === 'app'} />
+          <span className={pillClass(tab === 'app')}>
+            <Smartphone className="size-[22px]" />
+          </span>
+          <span className={labelClass(tab === 'app')}>
+            {t('eventView.tabs.inApp')}
+          </span>
+        </button>
+      )}
     </nav>
   )
 }

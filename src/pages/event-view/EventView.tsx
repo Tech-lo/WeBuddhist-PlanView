@@ -24,6 +24,7 @@ import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
 import LanguageMenu from './LanguageMenu'
 import InAppPane from './InAppPane'
+import { SHOW_GET_APP } from '@/lib/app-store'
 import EventShareButton from './EventShareButton'
 import ChantSheet from './ChantSheet'
 import type {
@@ -232,13 +233,14 @@ function LiveVideo({
           wide screen the whole row of streams named. */}
       {entries.length > 1 ? (
         <>
-          {/* The phone's: a globe alone, the streams inside it. The row of
+          {/* The phone's: a globe, the chosen language and a chevron, the streams inside it. The row of
               pills below needs more width than a phone has once the names
               are in five scripts. */}
-          <div className="flex lg:hidden">
+          <div className="flex px-4 lg:hidden">
             <LanguageMenu
               align="start"
-              className="-ml-2"
+              showValue
+              className="-ml-3"
               label={t('eventView.videoLanguage')}
               items={entries.map(({ video, language: lng, index }) => ({
                 value: video.id,
@@ -297,7 +299,7 @@ function LiveVideo({
       ) : (
         // Nothing to choose between, so no control at either width — but
         // the one stream still says which language it is in.
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-lg:px-4">
           <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
           <span className="sr-only">{t('eventView.videoLanguage')}</span>
           <span
@@ -605,7 +607,10 @@ const EventView = () => {
               >
                 {/* The live video, which appears here and nowhere else; the
                     event image is the fallback. */}
-                <div>
+                {/* The hero: on a phone it runs to the screen's top, left and
+                    right edges, cancelling the scroll region's header gap
+                    (`pt-10`) and the page's side padding (`px-4`). */}
+                <div className="max-lg:-mx-4 max-lg:-mt-10">
                   {data.youtube?.length ? (
                     <LiveVideo
                       eventId={data.id}
@@ -616,7 +621,7 @@ const EventView = () => {
                       soundOn={joined}
                     />
                   ) : imageSrc && (
-                    <div className="w-full h-48 md:h-72 overflow-hidden rounded-lg">
+                    <div className="w-full h-48 md:h-72 overflow-hidden lg:rounded-lg">
                       <img
                         src={imageSrc}
                         alt={meta?.name ?? ''}
@@ -733,14 +738,16 @@ const EventView = () => {
               >
                 {/* Web view only: the app pane above the requests. A phone
                     has it as its own tab instead. */}
-                <div className="shrink-0 max-lg:hidden">
-                  <InAppPane
-                    compact
-                    eventId={data.id}
-                    spaceName={data.group_sub_title || data.group_name}
-                    avatarUrl={data.group_avatar_url}
-                  />
-                </div>
+                {SHOW_GET_APP && (
+                  <div className="shrink-0 max-lg:hidden">
+                    <InAppPane
+                      compact
+                      eventId={data.id}
+                      spaceName={data.group_sub_title || data.group_name}
+                      avatarUrl={data.group_avatar_url}
+                    />
+                  </div>
+                )}
 
                 <PrayerRequests
                   eventId={data.id}
@@ -762,15 +769,17 @@ const EventView = () => {
                 )}
               </aside>
 
-              {/* The way into the app: a pane on a phone, and nothing at all
-                  on a wide screen, where this page is not the only way in. */}
-              <div className={cn('lg:hidden', tab !== 'app' && 'max-lg:hidden')}>
-                <InAppPane
-                  eventId={data.id}
-                  spaceName={data.group_sub_title || data.group_name}
-                  avatarUrl={data.group_avatar_url}
-                />
-              </div>
+              {/* The way into the app: a pane on a phone (the web view has its
+                  own above the requests). Off unless VITE_SHOW_GET_APP. */}
+              {SHOW_GET_APP && (
+                <div className={cn('lg:hidden', tab !== 'app' && 'max-lg:hidden')}>
+                  <InAppPane
+                    eventId={data.id}
+                    spaceName={data.group_sub_title || data.group_name}
+                    avatarUrl={data.group_avatar_url}
+                  />
+                </div>
+              )}
             </div>
             )}
           </div>
@@ -825,8 +834,7 @@ const EventView = () => {
               <EventBottomNav
                 tab={tab}
                 onTabChange={goToTab}
-                avatarUrl={data.group_avatar_url}
-                spaceName={data.group_name}
+                live={covered}
               />
 
               <EventShareButton eventId={data.id} title={meta?.name} />
@@ -846,8 +854,7 @@ const EventView = () => {
                 <EventBottomNav
                   tab={tab}
                   onTabChange={goToTab}
-                  avatarUrl={data.group_avatar_url}
-                  spaceName={data.group_name}
+                  live={covered}
                 />
               }
               onPrayersRecorded={() => {
