@@ -1,18 +1,20 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, Clock, ExternalLink, Globe, Loader2, MapPin, Play, Users } from 'lucide-react'
+import { Calendar, ChevronDown, Clock, ExternalLink, Globe, Loader2, MapPin, Play, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/atom/popover'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import { track } from '@/lib/track'
 import EventLiveVideo from './EventLiveVideo'
 import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
 import { nativeLanguageName } from '@/i18n/language-names'
+import { APP_LANGUAGES, APP_LANGUAGE_CODES } from '@/i18n'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { useLocale } from '@/i18n/use-locale'
 import { getImageUrl } from '@/types/image'
@@ -158,15 +160,28 @@ function labelledVideos(videos: EventYoutube[]) {
   })
 }
 
+/** The red blinking dot that marks a language with a live video. */
+function LiveDot() {
+  return (
+    <span className="relative flex size-2 shrink-0" role="img" aria-label="Live">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-75" />
+      <span className="relative inline-flex size-2 rounded-full bg-red-500" />
+    </span>
+  )
+}
+
 function LiveVideo({
   eventId,
   videos,
   selectedLanguage,
   onLanguageChange,
   soundOn,
+  fallback,
 }: {
   eventId: string
   videos: EventYoutube[]
+  /** Shown in place of the player while no language has a stream. */
+  fallback?: ReactNode
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
   /** The viewer has joined, so the stream plays out loud. */
@@ -177,14 +192,22 @@ function LiveVideo({
   const languages = videoLanguages(videos)
   const [selectedVideoId, setSelectedVideoId] = useState<string>()
 
-  const language = resolveVideoLanguage(languages, selectedLanguage)
+  // Any listed language can be picked, stream or not: the page below follows
+  // the pick. Without a pick (or a pick outside the list) the default is the
+  // stream-based one.
+  const language =
+    selectedLanguage &&
+    (APP_LANGUAGE_CODES.includes(selectedLanguage) ||
+      languages.includes(selectedLanguage))
+      ? selectedLanguage
+      : resolveVideoLanguage(languages, undefined)
   const entries = labelledVideos(videos)
-  // The viewer's own pick stands; otherwise the first stream in the language
-  // resolved above, which already falls back to English or the first stream
-  // when the interface language has none.
+  // The viewer's own pick stands; otherwise the first stream in the language.
+  // A language with no stream has no current video: the fallback shows.
   const current =
-    entries.find((e) => e.video.id === selectedVideoId) ??
-    entries.find((e) => e.language === language)
+    entries.find(
+      (e) => e.video.id === selectedVideoId && e.language === language,
+    ) ?? entries.find((e) => e.language === language)
 
   // One link per language, not one per stream: a language with more than one
   // stream behind it is still a single choice here, its first stream by
@@ -194,125 +217,126 @@ function LiveVideo({
     for (const entry of entries) {
       if (!byLanguage.has(entry.language)) byLanguage.set(entry.language, entry)
     }
-    return [...byLanguage.values()]
+    // Every language Studio offers for a stream is listed, stream or not.
+    // The ones with a video (marked live) come first, in the event's order,
+    // then the rest in the platform's order.
+    const all: { language: string; video?: EventYoutube }[] = [
+      ...byLanguage.values(),
+    ].map((entry) => ({ language: entry.language, video: entry.video }))
+    for (const { code } of APP_LANGUAGES) {
+      if (!byLanguage.has(code)) all.push({ language: code })
+    }
+    return all
   })()
 
-  /**
-   * Whether the language row has more to scroll to on either side, so the
-   * edge fades below only show where they are true: a phone's scrollbar is
-   * usually invisible, so without this the row's one line would not read as
-   * scrollable at all.
-   */
-  const languageScroll = useRef<HTMLDivElement>(null)
-  const [languageScrollEdges, setLanguageScrollEdges] = useState({ left: false, right: false })
-  const updateLanguageScrollEdges = () => {
-    const el = languageScroll.current
-    if (!el) return
-    setLanguageScrollEdges({
-      left: el.scrollLeft > 4,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-    })
+  // Three languages show as buttons, the rest sit behind "More". The one in
+  // use always stays on the row, taking the last slot if it would be hidden.
+  const [moreOpen, setMoreOpen] = useState(false)
+  const VISIBLE_LANGUAGES = 3
+  const visibleEntries = languageEntries.slice(0, VISIBLE_LANGUAGES)
+  const moreEntries = languageEntries.slice(VISIBLE_LANGUAGES)
+  const hiddenActive = moreEntries.findIndex((e) => e.language === language)
+  if (hiddenActive !== -1) {
+    const [active] = moreEntries.splice(hiddenActive, 1)
+    const displaced = visibleEntries.pop()
+    visibleEntries.push(active)
+    if (displaced) moreEntries.unshift(displaced)
   }
-  useEffect(() => {
-    updateLanguageScrollEdges()
-    window.addEventListener('resize', updateLanguageScrollEdges)
-    return () => window.removeEventListener('resize', updateLanguageScrollEdges)
-  }, [languageEntries.length])
-
-  if (!current) return null
 
   /** Play `video`, and take the page's language with it. */
-  const pickStream = (video: EventYoutube, lng: string) => {
-    if (lng !== current.language) {
+  const pickStream = (video: EventYoutube | undefined, lng: string) => {
+    if (lng !== language) {
       track('stream_language_change', {
         wb_event_id: eventId,
         stream_language: lng,
-        previous_language: current.language,
+        previous_language: language,
       })
     }
-    setSelectedVideoId(video.id)
+    setSelectedVideoId(video?.id)
     onLanguageChange(lng)
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <EventLiveVideo
-        key={current.video.id}
-        url={current.video.url}
-        eventId={eventId}
-        language={current.language}
-        autoPlay
-        soundOn={soundOn}
-      />
-
-      {/* The stream picker and the per-language picker are the same
-          control: one link per language the event streams in, all on one
-          line — a phone scrolls it sideways rather than wrapping or
-          hiding it behind a menu, same as the wide screen. */}
-      {languageEntries.length > 1 ? (
-        <div className="relative">
-          <div
-            ref={languageScroll}
-            onScroll={updateLanguageScrollEdges}
-            className="flex items-center gap-2 overflow-x-auto max-lg:px-4"
-          >
-            <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
-            <span className="sr-only">{t('eventView.videoLanguage')}</span>
-
-            {languageEntries.map(({ video, language: lng }) => {
-              const on = lng === current.language
-              return (
-                <button
-                  key={lng}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pickStream(video, lng)}
-                  className={cn(
-                    'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm transition-colors',
-                    on
-                      ? 'bg-[#1a1a1a] font-semibold text-white'
-                      : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
-                  )}
-                >
-                  <span lang={lng} className={contentLanguageFontClass(lng)}>
-                    {nativeLanguageName(lng)}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* A scrollbar alone (thin, often invisible on a phone until it
-              is already moving) does not say a one-line row has more to
-              it. A fade at whichever edge still has something past it
-              does, and clears once that edge is reached. */}
-          {languageScrollEdges.left && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent"
-            />
-          )}
-          {languageScrollEdges.right && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent"
-            />
-          )}
-        </div>
+      {current ? (
+        <EventLiveVideo
+          key={current.video.id}
+          url={current.video.url}
+          eventId={eventId}
+          language={current.language}
+          autoPlay
+          soundOn={soundOn}
+        />
       ) : (
-        // Nothing to choose between, so no control at either width — but
-        // the one stream still says which language it is in.
-        <div className="flex items-center gap-2 max-lg:px-4">
+        fallback
+      )}
+
+      {/* One control for stream and language: live languages first, three
+          on the row, the rest behind "More". */}
+      {languageEntries.length > 0 ? (
+        <div className="flex flex-nowrap items-center gap-1.5 max-lg:px-4 sm:gap-2">
           <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
           <span className="sr-only">{t('eventView.videoLanguage')}</span>
-          <span
-            lang={current.language}
-            className={`text-sm text-[#6b6560] ${contentLanguageFontClass(current.language)}`}
-          >
-            {nativeLanguageName(current.language)}
-          </span>
+
+          {visibleEntries.map(({ video, language: lng }) => {
+            const on = lng === language
+            return (
+              <button
+                key={lng}
+                type="button"
+                aria-pressed={on}
+                onClick={() => pickStream(video, lng)}
+                className={cn(
+                  'flex h-9 min-w-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors sm:px-4',
+                  on
+                    ? 'bg-[#1a1a1a] font-semibold text-white'
+                    : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
+                )}
+              >
+                {video && <LiveDot />}
+                <span lang={lng} className={cn('truncate', contentLanguageFontClass(lng))}>
+                  {nativeLanguageName(lng)}
+                </span>
+              </button>
+            )
+          })}
+
+          {moreEntries.length > 0 && (
+            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#e8e6e3] bg-white px-3 text-sm sm:px-4 text-[#222222] transition-colors hover:bg-[#fbfbfb]"
+                >
+                  {t('eventView.moreLanguages', { defaultValue: 'More' })}
+                  <ChevronDown className="size-4" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="max-h-72 w-56 gap-0 overflow-y-auto p-1"
+              >
+                {moreEntries.map(({ video, language: lng }) => (
+                  <button
+                    key={lng}
+                    type="button"
+                    onClick={() => {
+                      pickStream(video, lng)
+                      setMoreOpen(false)
+                    }}
+                    className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[#222222] hover:bg-[#f4f3f1]"
+                  >
+                    {video && <LiveDot />}
+                    <span lang={lng} className={contentLanguageFontClass(lng)}>
+                      {nativeLanguageName(lng)}
+                    </span>
+                  </button>
+                ))}
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -360,7 +384,7 @@ const EventView = () => {
    *
    * A link's `?lang=` wins — a shared link shows what it was shared as. With
    * none, the viewer's last pick stands: i18next's detector already stores
-   * it under `webuddhist-locale` (see `src/i18n/index.ts`, `caches:
+   * it under `webuddhist-lang-pick` (see `src/i18n/index.ts`, `caches:
    * ['localStorage']`) and has read it back into `i18n.language` by the time
    * this renders, so the globes' choice survives closing the tab without a
    * second copy of it kept here. English only when there is neither.
@@ -372,6 +396,15 @@ const EventView = () => {
   const dateLocale = useDateLocale()
   const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
+  // The page language and the stream picker are one choice: a change made
+  // elsewhere (the requests tab's menu) moves the picker too. The first
+  // render is left alone, so the picker still opens on its own default.
+  const previousLanguage = useRef(language)
+  useEffect(() => {
+    if (previousLanguage.current === language) return
+    previousLanguage.current = language
+    setVideoLanguage(language)
+  }, [language])
   // Narrow screens show one pane at a time, switched from the bottom bar;
   // from `lg` up they are all on screen and this is ignored. The stream is
   // the base page and opens first: the video lives in that pane and nowhere
@@ -683,23 +716,24 @@ const EventView = () => {
                     right edges, cancelling the scroll region's header gap
                     (`pt-10`) and the page's side padding (`px-4`). */}
                 <div className="max-lg:-mx-4 max-lg:-mt-10">
-                  {data.youtube?.length ? (
-                    <LiveVideo
-                      eventId={data.id}
-                      videos={data.youtube}
-                      selectedLanguage={videoLanguage}
-                      onLanguageChange={handleVideoLanguageChange}
-                      soundOn={joined}
-                    />
-                  ) : imageSrc && (
-                    <div className="w-full h-48 md:h-72 overflow-hidden lg:rounded-lg">
-                      <img
-                        src={imageSrc}
-                        alt={meta?.name ?? ''}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
+                  <LiveVideo
+                    eventId={data.id}
+                    videos={data.youtube ?? []}
+                    selectedLanguage={videoLanguage}
+                    onLanguageChange={handleVideoLanguageChange}
+                    soundOn={joined}
+                    fallback={
+                      imageSrc ? (
+                        <div className="w-full h-48 md:h-72 overflow-hidden lg:rounded-lg">
+                          <img
+                            src={imageSrc}
+                            alt={meta?.name ?? ''}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : null
+                    }
+                  />
                 </div>
 
                 <div className="flex flex-col gap-6">

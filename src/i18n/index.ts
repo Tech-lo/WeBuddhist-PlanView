@@ -44,6 +44,9 @@ export const APP_LANGUAGE_CODES: readonly string[] = APP_LANGUAGES.map(
   (language) => language.code,
 )
 
+/** Where a viewer's own language pick is kept. */
+export const LOCALE_PICK_KEY = 'webuddhist-lang-pick'
+
 const resources = {
   en: { translation: en },
   hi: { translation: hi },
@@ -74,8 +77,11 @@ i18n
     detection: {
       order: ['querystring', 'localStorage', 'defaultHindi'],
       lookupQuerystring: 'lang',
-      caches: ['localStorage'],
-      lookupLocalStorage: 'webuddhist-locale',
+      // Nothing is cached automatically: the detected default (Hindi, or
+      // whatever the browser said) must not be mistaken for a pick on the
+      // next visit. Only `setLocale` writes the key, when the viewer picks.
+      caches: [],
+      lookupLocalStorage: LOCALE_PICK_KEY,
     },
   })
 

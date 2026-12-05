@@ -1027,7 +1027,7 @@ export function PrayerRequests({
             the requests with it — they are served in the interface
             language. */}
         <LanguageMenu
-          className="-mr-2 lg:hidden"
+          className="-mr-2 min-w-0 border border-[#e8e6e3] lg:hidden"
           label={t('languages.uiLanguage')}
           items={APP_LANGUAGES.map(({ code, nativeName }) => ({
             value: code,
@@ -1036,6 +1036,7 @@ export function PrayerRequests({
           }))}
           value={uiLanguage}
           onPick={setLocale}
+          showValue
         />
       </header>
 

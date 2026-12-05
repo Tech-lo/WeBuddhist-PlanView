@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LANG_QUERY_PARAM, parseAppLanguage } from './locale-utils'
-import { APP_LANGUAGE_CODES, type AppLanguage } from './index'
+import { APP_LANGUAGE_CODES, LOCALE_PICK_KEY, type AppLanguage } from './index'
 
 /** The interface language, and a setter that records it in `?lang=`. */
 export function useLocale() {
@@ -18,6 +18,11 @@ export function useLocale() {
       if (!APP_LANGUAGE_CODES.includes(lng)) return
 
       void i18n.changeLanguage(lng)
+      try {
+        localStorage.setItem(LOCALE_PICK_KEY, lng)
+      } catch {
+        // Storage blocked: the pick still holds for this visit.
+      }
 
       setSearchParams(
         (prev) => {
