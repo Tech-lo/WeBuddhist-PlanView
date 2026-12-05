@@ -1,9 +1,5 @@
-<<<<<<< HEAD
 import { useRef, useState } from 'react'
-=======
-import { useState } from 'react'
 import { useParams } from 'react-router-dom'
->>>>>>> 88ea72d065e589bcc80b16cf9413e1d6a48b1f2b
 import type { ConfirmationResult } from 'firebase/auth'
 import { ArrowLeft, Phone, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/atom/button'
