@@ -36,7 +36,7 @@ function Indicator({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-white"
+      className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-[#222222]"
     />
   )
 }
@@ -46,14 +46,9 @@ function Indicator({ on }: { on: boolean }) {
  * into the app, in that order. The stream is still the tab the page opens
  * on, even though its button is no longer first.
  *
- * Taken from the ceremony design, and following the device's own light or
- * dark setting (`os-dark:`, keyed to `prefers-color-scheme`; the app's `dark`
- * class variant is never set on this page). In the dark it is the design's
- * warm near-black `#362a26` with tan labels, the tab you are on in white
- * under a pale `#ffe5d6` indicator. In the light that ground reads as a slab
- * laid across the page, so it becomes WeBuddhist's own navbar tint `#fffaf2`
- * over a Rice Paper border, with Ink for the tab you are on and Faded Grey
- * for the rest.
+ * Taken from the ceremony design, and always light, whatever the device's dark
+ * setting: WeBuddhist's own navbar tint `#fffaf2` over a Rice Paper border,
+ * with Ink for the tab you are on and Faded Grey for the rest.
  *
  * It sits in the shell's own flow, not `position: fixed` — embedded in an
  * iframe, fixed anchors to the frame rather than the screen (`EventView`
@@ -74,11 +69,11 @@ function EventBottomNav({
   const { t } = useTranslation()
   const wordedT = useWordedT()
 
-  const itemClass =
+  const itemClass = (active: boolean) =>
     cn(
       'relative flex h-full flex-1 flex-col items-center justify-end gap-1 px-1 pb-2 pt-3',
       'transition-colors',
-      'text-white',
+      active ? 'text-[#222222]' : 'text-[#6b6560]',
     )
 
   const labelClass = (active: boolean) =>
@@ -93,7 +88,7 @@ function EventBottomNav({
   const pillClass = (active: boolean) =>
     cn(
       'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-      active ? 'bg-white/25' : 'bg-transparent',
+      active ? 'bg-[#222222]/10' : 'bg-transparent',
     )
 
   return (
@@ -105,14 +100,15 @@ function EventBottomNav({
         // between them switches nothing.
         'lg:hidden',
         'z-40 flex h-16 shrink-0 items-stretch pb-[env(safe-area-inset-bottom)]',
-        'border-t border-transparent bg-[#362a26]',
+        // Always light, whatever the device's setting.
+        'border-t border-[#f0e4d2] bg-[#fffaf2]',
       )}
     >
       <button
         type="button"
         onClick={() => onTabChange('paritta')}
         aria-current={tab === 'paritta' ? 'page' : undefined}
-        className={itemClass}
+        className={itemClass(tab === 'paritta')}
       >
         <Indicator on={tab === 'paritta'} />
         <span className={pillClass(tab === 'paritta')}>
@@ -127,7 +123,7 @@ function EventBottomNav({
         type="button"
         onClick={() => onTabChange('live')}
         aria-current={tab === 'live' ? 'page' : undefined}
-        className={itemClass}
+        className={itemClass(tab === 'live')}
       >
         <Indicator on={tab === 'live'} />
         <span className={pillClass(tab === 'live')}>
@@ -149,7 +145,7 @@ function EventBottomNav({
           type="button"
           onClick={() => onTabChange('app')}
           aria-current={tab === 'app' ? 'page' : undefined}
-          className={itemClass}
+          className={itemClass(tab === 'app')}
         >
           <Indicator on={tab === 'app'} />
           <span className={pillClass(tab === 'app')}>

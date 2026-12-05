@@ -174,9 +174,9 @@ function EventShareButton({
         title={copied ? t('eventView.linkCopied') : t('eventView.share')}
         className={cn(
           'flex h-14 w-14 items-center justify-center',
-          'rounded-full border border-white/10 bg-[#362a26] text-[#fffaf2]',
+          'rounded-full border border-[#f0e4d2] bg-white text-[#222222]',
           'shadow-[0_4px_16px_rgba(16,37,68,0.12)]',
-          'transition-colors hover:bg-[#4a3b36] active:translate-y-px',
+          'transition-colors hover:bg-[#fff4e3] active:translate-y-px',
         )}
       >
         {copied ? <Check className="h-7 w-7" /> : <Share2 className="h-7 w-7" />}
