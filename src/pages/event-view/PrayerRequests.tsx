@@ -109,6 +109,16 @@ function errorMessage(error: unknown, t: WordedT): string {
   return t('prayerRequests.errors.generic')
 }
 
+/** Whether a `#rgb` / `#rrggbb` colour is white or close enough to it to
+ * disappear against a white background. */
+function isNearWhite(color: string | null | undefined): boolean {
+  const hex = (color ?? '').trim().replace(/^#/, '')
+  const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex
+  if (!/^[0-9a-f]{6}$/i.test(full)) return false
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16))
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.93
+}
+
 function initials(name: string | null | undefined): string {
   if (!name) return '?'
   return name
@@ -744,7 +754,9 @@ function Composer({
                     )}
                     style={{
                       backgroundColor: option.color,
-                      borderColor: `color-mix(in srgb, ${option.color} 50%, black)`,
+                      // Only a white disc needs an edge, or it vanishes on
+                      // the white form; a coloured one is its own edge.
+                      borderColor: isNearWhite(option.color) ? '#d4d4d4' : 'transparent',
                     }}
                   />
                   <span

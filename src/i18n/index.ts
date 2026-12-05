@@ -51,8 +51,16 @@ const resources = {
   bo: { translation: bo },
 }
 
+/**
+ * Hindi is the language a first-time visitor opens on, like the stream
+ * (see `resolveVideoLanguage`), rather than whatever the browser reports.
+ * Last in the detection order, so a `?lang=` link or an earlier pick wins.
+ */
+const detector = new LanguageDetector()
+detector.addDetector({ name: 'defaultHindi', lookup: () => 'hi' })
+
 i18n
-  .use(LanguageDetector)
+  .use(detector)
   .use(initReactI18next)
   .init({
     resources,
@@ -64,7 +72,7 @@ i18n
       escapeValue: false,
     },
     detection: {
-      order: ['querystring', 'localStorage', 'navigator'],
+      order: ['querystring', 'localStorage', 'defaultHindi'],
       lookupQuerystring: 'lang',
       caches: ['localStorage'],
       lookupLocalStorage: 'webuddhist-locale',
