@@ -445,6 +445,14 @@ const EventView = () => {
       return next
     })
 
+  const openChant = () => {
+    track('chant_sheet_open', {
+      wb_event_id: eventId,
+      requests: chantSelection.size,
+    })
+    setChantOpen(true)
+  }
+
   /** Leaving the chant flow drops the ticks, so the page is back to rest. */
   const closeChant = () => {
     setChantOpen(false)
@@ -778,7 +786,7 @@ const EventView = () => {
                   <div className="shrink-0 max-lg:hidden">
                     <ChantButton
                       count={chantSelection.size}
-                      onClick={() => setChantOpen(true)}
+                      onClick={openChant}
                     />
                   </div>
                 )}
@@ -841,7 +849,7 @@ const EventView = () => {
                 >
                   <ChantButton
                     count={chantSelection.size}
-                    onClick={() => setChantOpen(true)}
+                    onClick={openChant}
                   />
                 </div>
               )}

@@ -1,4 +1,9 @@
+<<<<<<< HEAD
 import { useRef, useState } from 'react'
+=======
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+>>>>>>> 88ea72d065e589bcc80b16cf9413e1d6a48b1f2b
 import type { ConfirmationResult } from 'firebase/auth'
 import { ArrowLeft, Phone, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/atom/button'
@@ -12,6 +17,7 @@ import {
 import { useAuth } from '@/auth/AuthContext'
 import { GUEST_NAME_MAX_LENGTH, NameRequiredError } from '@/auth/identity'
 import { useWordedT } from './request-wording'
+import { track } from '@/lib/track'
 
 type Step = 'choose' | 'phone' | 'code' | 'name'
 
@@ -96,7 +102,11 @@ export function IdentityDialog({
     onOpenChange(next)
   }
 
-  const finish = () => {
+  const { eventId } = useParams<{ eventId: string }>()
+
+  /** `method` is how the viewer got their identity, for Analytics. */
+  const finish = (method: 'google' | 'phone' | 'guest') => {
+    track('sign_in', { wb_event_id: eventId, method })
     reset()
     // Before closing: closing without a choice drops the pending action.
     onDone?.()
@@ -120,7 +130,7 @@ export function IdentityDialog({
     run(
       async () => {
         await signIn()
-        finish()
+        finish('google')
       },
       (e) => {
         const c = firebaseCode(e)
@@ -157,7 +167,7 @@ export function IdentityDialog({
       async () => {
         try {
           await confirmPhoneCode(confirmation, code.trim())
-          finish()
+          finish('phone')
         } catch (e) {
           if (e instanceof NameRequiredError) {
             setStep('name')
@@ -182,7 +192,7 @@ export function IdentityDialog({
     void run(
       async () => {
         await completePhoneProfile(firstName, lastName)
-        finish()
+        finish('phone')
       },
       () => t('identity.signInError'),
     )
@@ -192,7 +202,7 @@ export function IdentityDialog({
     event.preventDefault()
     if (!name.trim()) return
     continueAsGuest(name)
-    finish()
+    finish('guest')
   }
 
   const backButton = (to: Step) => (
