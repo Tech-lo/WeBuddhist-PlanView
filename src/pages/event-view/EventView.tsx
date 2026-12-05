@@ -758,19 +758,17 @@ const EventView = () => {
                   <img
                     src={parittaOffering}
                     alt=""
-                    // A fixed 16:9 banner: the source art is close to square,
-                    // so left at its own aspect ratio it would read as a tall
-                    // block instead of a strip above the requests.
-                    // `object-contain` keeps the whole illustration (cropping
-                    // it would lose the family or the monks); the art's own
-                    // background is a near-white cream that already fades to
-                    // its edges, so filling the letterboxed sides with that
-                    // same tone (sampled from its corner pixels) reads as one
-                    // continuous image rather than a framed picture.
+                    // A fixed 16:9 banner. The art is already composed wide
+                    // (2.5:1, a crowd either side of the family and the
+                    // monks), so `object-cover` only trims a sliver of that
+                    // crowd off the left and right rather than any of the
+                    // scene itself; the background colour is a fallback for
+                    // the sliver of a gap that would show while this or a
+                    // future image is still loading.
                     // On a phone it opens the tab, so it cancels the scroll
                     // region's 40px top padding and the grid's side padding,
                     // to sit flush with the screen edges with no gap above.
-                    className="block aspect-video w-full shrink-0 rounded-lg bg-[#fcf0db] object-contain max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none"
+                    className="block aspect-video w-full shrink-0 rounded-lg bg-[#fcf0db] object-cover max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none"
                   />
                 )}
 
