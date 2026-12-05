@@ -16,6 +16,7 @@ import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/track'
 import { pageShareUrl } from '@/lib/share-url'
+import { auth } from '@/firebase'
 import { showFloatingMantra } from './floating-mantra'
 import { showFallingFlowers } from './falling-flowers'
 import { useWordedT } from './request-wording'
@@ -30,6 +31,13 @@ import type {
   RecitationCollectionDetail,
 } from '@/types/recitation-collection'
 import { playableChants } from '@/types/recitation-collection'
+
+/** Which paritta an Analytics event is about. Titles are cut to the 100
+ * characters Analytics keeps. */
+const chantParams = (chant: PlayableChant | null) => ({
+  chant_id: chant?.itemId,
+  chant_title: chant?.title ? chant.title.slice(0, 100) : undefined,
+})
 
 const fetchCollection = async (
   collectionId: string,
@@ -129,7 +137,14 @@ function ChantSheet({
         count: 1,
       })
     },
-    onSuccess: () => onPrayersRecorded(),
+    onSuccess: () => {
+      track('prayer_bless', {
+        wb_event_id: eventId,
+        signed_in: !!auth.currentUser,
+        surface: 'chant_sheet',
+      })
+      onPrayersRecorded()
+    },
   })
 
   const recordAll = useMutation({
@@ -144,6 +159,7 @@ function ChantSheet({
       track('chant_completed', {
         wb_event_id: eventId,
         requests: requestIds.length,
+        ...chantParams(chant),
       })
       onPrayersRecorded()
     },
@@ -168,6 +184,12 @@ function ChantSheet({
 
   /** A new paritta starts from the top and is its own to finish. */
   const pick = (row: PlayableChant) => {
+    // The player starts the recording as soon as it opens (`autoPlay`).
+    track('chant_start', {
+      wb_event_id: eventId,
+      requests: requestIds.length,
+      ...chantParams(row),
+    })
     setChant(row)
     setElapsed(0)
     setDuration(0)
@@ -231,11 +253,19 @@ function ChantSheet({
     showFallingFlowers()
   }
 
+  const trackShare = (method: 'share_sheet' | 'copy_link') =>
+    track('event_share', { wb_event_id: eventId, method, surface: 'chant_sheet' })
+
   const share = async () => {
     const url = pageShareUrl()
     try {
-      if (navigator.share) await navigator.share({ url })
-      else await navigator.clipboard?.writeText(url)
+      if (navigator.share) {
+        await navigator.share({ url })
+        trackShare('share_sheet')
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+        trackShare('copy_link')
+      }
     } catch {
       /* dismissed, or refused by policy */
     }

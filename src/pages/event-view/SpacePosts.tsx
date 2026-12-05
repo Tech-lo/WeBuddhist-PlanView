@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { InfiniteData, QueryKey } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { ExternalLink, Heart, MessageCircle, Send } from 'lucide-react'
 import api from '@/lib/api'
+import { track } from '@/lib/track'
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/atom/button'
 import { useDateLocale } from '@/i18n/use-date-locale'
@@ -122,6 +124,7 @@ function PostComments({
   const { user } = useAuth()
   const [text, setText] = useState('')
   const [sendError, setSendError] = useState(false)
+  const { eventId } = useParams<{ eventId: string }>()
   const commentsKey = ['postComments', post.id]
 
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -168,6 +171,7 @@ function PostComments({
     },
     onMutate: () => setSendError(false),
     onSuccess: (comment) => {
+      track('post_comment', { wb_event_id: eventId, post_id: post.id })
       setText('')
       // Newest first, as the list comes from the server.
       updateComments(
@@ -409,6 +413,7 @@ function PostItem({
   const dateLocale = useDateLocale()
   const queryClient = useQueryClient()
   const [showComments, setShowComments] = useState(false)
+  const { eventId } = useParams<{ eventId: string }>()
 
   const updatePosts = (liked: boolean, count?: number) =>
     queryClient.setQueryData<InfiniteData<GroupPostsResponse>>(postsKey, (old) =>
@@ -427,6 +432,8 @@ function PostItem({
     mutationFn: (liked: boolean) => setLiked(`/api/v1/groups/author/posts/${post.id}/likes`, liked),
     onMutate: (liked) => updatePosts(liked),
     onSuccess: (count, liked) => {
+      // A like only: taking one back is not something to count.
+      if (liked) track('post_like', { wb_event_id: eventId, post_id: post.id })
       if (count !== undefined) updatePosts(liked, count)
     },
     onError: (_error, liked) => updatePosts(!liked),
