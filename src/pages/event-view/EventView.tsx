@@ -24,7 +24,7 @@ import SpacePosts from './SpacePosts'
 import EventBottomNav, { type EventTab } from './EventBottomNav'
 import LanguageMenu from './LanguageMenu'
 import InAppPane from './InAppPane'
-import parittaOffering from '@/assets/images/paritta-offering.png'
+import parittaOffering from '@/assets/images/paritta-offering.webp'
 import { SHOW_GET_APP } from '@/lib/app-store'
 import EventShareButton from './EventShareButton'
 import ChantSheet from './ChantSheet'
@@ -764,10 +764,13 @@ const EventView = () => {
                   <img
                     src={parittaOffering}
                     alt=""
+                    // A fixed, wide-banner height: the source art is close to
+                    // square, so left at its own aspect ratio it would read as
+                    // a tall block instead of a strip above the requests.
                     // On a phone it opens the tab, so it cancels half of the
                     // scroll region's 40px top padding (leaving 20px) and the
                     // grid's side padding, to sit flush with the screen edges.
-                    className="block h-auto w-full shrink-0 object-contain max-lg:-mx-4 max-lg:-mt-5 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none"
+                    className="block h-40 w-full shrink-0 rounded-lg object-cover object-top max-lg:-mx-4 max-lg:-mt-5 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none md:h-56"
                   />
                 )}
 
