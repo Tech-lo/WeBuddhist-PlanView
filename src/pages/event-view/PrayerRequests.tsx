@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2, LogOut } from 'lucide-react'
+import { Check, CheckCircle2 } from 'lucide-react'
 import { AnjaliIcon } from './EventBottomNav'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
@@ -674,7 +674,7 @@ function Composer({
 
   return (
     <form
-      className="flex flex-col border-b border-[#ECECEC] px-4 py-3"
+      className="flex flex-col"
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
         // Focus moving from the box to an intention button, or back, is
@@ -697,7 +697,8 @@ function Composer({
             showIntentions ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
           )}
         >
-          <div className="min-h-0 overflow-hidden pb-2">
+          <div className="min-h-0 overflow-hidden">
+          <div className="px-4 pb-2 pt-3">
           <fieldset
           className="flex flex-col gap-2"
           // A tap on a disc must not pull focus off the form first: the
@@ -735,13 +736,16 @@ function Composer({
                   className="flex w-full min-w-0 flex-col items-center gap-1"
                 >
                   <span
-                    // A hairline border so a pale intention still reads as
-                    // a disc on white.
+                    // A border in a darker shade of the disc's own colour,
+                    // so a pale intention still reads as a disc on white.
                     className={cn(
-                      'size-8 shrink-0 rounded-full border border-black/10 ring-2 ring-offset-2 transition sm:size-9',
+                      'size-8 shrink-0 rounded-full border-2 ring-2 ring-offset-2 transition sm:size-9',
                       on ? 'ring-[#222222]' : 'ring-transparent',
                     )}
-                    style={{ backgroundColor: option.color }}
+                    style={{
+                      backgroundColor: option.color,
+                      borderColor: `color-mix(in srgb, ${option.color} 50%, black)`,
+                    }}
                   />
                   <span
                     // The name as the catalog and the translation table
@@ -776,6 +780,7 @@ function Composer({
           </div>
         </fieldset>
           </div>
+          </div>
         </div>
       )}
 
@@ -798,12 +803,12 @@ function Composer({
               : undefined
           }
           className={cn(
-            'block w-full resize-none rounded-md border p-2 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none',
+            'block w-full resize-none rounded-none border-x-0 border-y p-4 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none',
             // Height is animated, which `rows` cannot be: one line at rest,
             // a modest box in use with room for the count and the post
             // button inside its foot.
             'transition-[height,background-color,border-color,padding] duration-300 ease-out motion-reduce:transition-none',
-            showIntentions ? 'h-28 pb-11' : 'h-[38px] border-[#ECECEC]',
+            showIntentions ? 'h-32 pb-12' : 'h-14 border-[#cfc8be] bg-[#faf7f2]',
           )}
         />
         {showIntentions && (
@@ -856,7 +861,7 @@ export function PrayerRequests({
   const { i18n } = useTranslation()
   const t = useWordedT()
   const queryClient = useQueryClient()
-  const { user, guest, hasIdentity, displayName, signOut } = useAuth()
+  const { user, guest, hasIdentity } = useAuth()
   const { current: uiLanguage, setLocale } = useLocale()
   const [dialogOpen, setDialogOpen] = useState(false)
   const pendingAction = useRef<(() => void) | null>(null)
@@ -980,7 +985,7 @@ export function PrayerRequests({
     // From `lg` up the shell gives this a column of a known height, so the
     // panel takes what is left in it rather than capping itself: whatever
     // follows it there — the chant bar — then keeps its place under it.
-    <section className="flex flex-col rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
+    <section className="flex flex-col overflow-hidden rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
       <header className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="truncate text-base font-medium text-[#3D3D3A]">
@@ -1010,24 +1015,6 @@ export function PrayerRequests({
           onPick={setLocale}
         />
       </header>
-
-      {hasIdentity && displayName && (
-        <div className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-2 text-xs text-muted-foreground">
-          <span className="truncate">
-            {user
-              ? t('identity.signedInAs', { name: displayName })
-              : t('identity.guestAs', { name: displayName })}
-          </span>
-          <button
-            type="button"
-            onClick={() => signOut()}
-            className="flex shrink-0 items-center gap-1 underline underline-offset-4 hover:text-[#3D3D3A]"
-          >
-            <LogOut className="h-3 w-3" />
-            {t('identity.signOut')}
-          </button>
-        </div>
-      )}
 
       <Composer
         eventId={eventId}

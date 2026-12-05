@@ -11,7 +11,6 @@ import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLangu
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import { track } from '@/lib/track'
 import EventLiveVideo from './EventLiveVideo'
-import JoinEventOverlay from './JoinEventOverlay'
 import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
 import { nativeLanguageName } from '@/i18n/language-names'
 import { useDateLocale } from '@/i18n/use-date-locale'
@@ -25,6 +24,8 @@ import EventBottomNav, { type EventTab } from './EventBottomNav'
 import InAppPane from './InAppPane'
 import parittaOffering from '@/assets/images/paritta-offering.webp'
 import { SHOW_GET_APP } from '@/lib/app-store'
+import { ENABLE_REQUEST_CHANT } from '@/lib/feature-flags'
+import UserMenu from './UserMenu'
 import EventShareButton from './EventShareButton'
 import ChantSheet from './ChantSheet'
 import type {
@@ -125,22 +126,17 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
 }
 
 /**
- * The stream language shown: the viewer's own pick, else a stream in the
- * interface language, else English, else the first one the event has.
- *
- * `preferred` only seeds the initial choice. Once the viewer picks a stream
- * language it stands on its own, and changing the interface language does
- * not move them off it — the page follows the stream, not the other way
- * round (see `handleVideoLanguageChange`).
+ * The stream language shown: the viewer's own pick, else Hindi, else the
+ * first stream the event has. The interface language does not seed it; the
+ * page follows the stream, not the other way round (see
+ * `handleVideoLanguageChange`).
  */
 function resolveVideoLanguage(
   languages: string[],
   selected: string | undefined,
-  preferred?: string,
 ) {
   if (selected && languages.includes(selected)) return selected
-  if (preferred && languages.includes(preferred)) return preferred
-  return languages.includes('en') ? 'en' : languages[0]
+  return languages.includes('hi') ? 'hi' : languages[0]
 }
 
 /** Prayer requests are translated into every site language; the backend reads
@@ -167,16 +163,12 @@ function LiveVideo({
   videos,
   selectedLanguage,
   onLanguageChange,
-  uiLanguage,
   soundOn,
 }: {
   eventId: string
   videos: EventYoutube[]
   selectedLanguage: string | undefined
   onLanguageChange: (language: string) => void
-  /** Seeds the first stream pick only; after that the stream leads, and
-   * picking one switches the interface into its language. */
-  uiLanguage: string
   /** The viewer has joined, so the stream plays out loud. */
   soundOn: boolean
 }) {
@@ -185,7 +177,7 @@ function LiveVideo({
   const languages = videoLanguages(videos)
   const [selectedVideoId, setSelectedVideoId] = useState<string>()
 
-  const language = resolveVideoLanguage(languages, selectedLanguage, uiLanguage)
+  const language = resolveVideoLanguage(languages, selectedLanguage)
   const entries = labelledVideos(videos)
   // The viewer's own pick stands; otherwise the first stream in the language
   // resolved above, which already falls back to English or the first stream
@@ -409,21 +401,12 @@ const EventView = () => {
   const [chantOpen, setChantOpen] = useState(false)
 
   /**
-   * The viewer has pressed through the join overlay, so the stream may play
-   * out loud. Starts false on every visit: the permission it stands for is
-   * the browser's, granted by that press, and a reload does not inherit it.
+   * The viewer has touched the page, so the stream may play out loud. There
+   * is no join screen: the first touch anywhere is the gesture the browser
+   * wants before it allows sound. Starts false on every visit, since a reload
+   * does not inherit the permission.
    */
   const [joined, setJoined] = useState(false)
-
-  /**
-   * The cover has finished lifting and is off the page.
-   *
-   * Separate from `joined` because the two happen at different moments: the
-   * sound starts on the press, while the cover is still on its way out, so
-   * the event is already running when it is uncovered rather than starting
-   * from silence once it has gone.
-   */
-  const [uncovered, setUncovered] = useState(false)
 
   const { hasIdentity } = useAuth()
   const queryClient = useQueryClient()
@@ -547,20 +530,39 @@ const EventView = () => {
     refetchOnWindowFocus: false,
   })
 
+  // The first touch anywhere turns the stream's sound on. A tap inside the
+  // YouTube frame never reaches the page, but it moves focus into the frame,
+  // which shows up as the window losing focus to an iframe.
+  useEffect(() => {
+    if (joined || !data?.youtube?.length) return
+    const join = () => {
+      setJoined(true)
+      track('event_join', { wb_event_id: data.id })
+    }
+    const onBlur = () => {
+      setTimeout(() => {
+        if (document.activeElement?.tagName === 'IFRAME') join()
+      }, 0)
+    }
+    window.addEventListener('pointerdown', join, { once: true, capture: true })
+    window.addEventListener('keydown', join, { once: true, capture: true })
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('pointerdown', join, { capture: true })
+      window.removeEventListener('keydown', join, { capture: true })
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [joined, data])
+
   /**
    * The event has a chant collection, so requests can be ticked and chanted
    * for. Without one there is nothing to play, so the ticks, the bar and the
    * picker are all withheld instead of leading to an empty screen.
    */
-  const canChant = Boolean(data?.group_recitation_collection_id)
+  const canChant = ENABLE_REQUEST_CHANT && Boolean(data?.group_recitation_collection_id)
 
-  /**
-   * Whether this visit opens on the join cover at all, and so whether the
-   * event below it has anything to be revealed from. An event with no
-   * stream is never covered, so it must not be left waiting to fade in.
-   */
+  /** The event has a live stream. */
   const covered = Boolean(data?.youtube?.length)
-  const revealed = !covered || joined
 
   // The event's own content — title, description, prayer requests — follows
   // the interface language, which a stream pick also moves: someone
@@ -620,6 +622,10 @@ const EventView = () => {
         <RequestWordingProvider
           value={wordingForTradition(data?.group_tradition?.code)}
         >
+          {/* The viewer's avatar, pinned to the page's own top right corner
+              (the shell is `fixed`, so this is its corner) and kept there as
+              the content scrolls. */}
+          {data && <UserMenu className={cn('z-30', tab === 'live' && 'max-lg:hidden')} />}
           {/* The one scrolling region: `min-h-0` so it yields to the bar below
               instead of pushing it off the shell. `pt-10` stands in for the
               header, which draws nothing: as a row of the shell it held
@@ -633,8 +639,6 @@ const EventView = () => {
           <div
             className={cn(
               'min-h-0 flex-1 overflow-y-auto pb-6 pt-10',
-              'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none',
-              revealed ? 'scale-100 opacity-100' : 'scale-[0.985] opacity-0',
             )}
           >
             {isLoading && (
@@ -685,7 +689,6 @@ const EventView = () => {
                       videos={data.youtube}
                       selectedLanguage={videoLanguage}
                       onLanguageChange={handleVideoLanguageChange}
-                      uiLanguage={language}
                       soundOn={joined}
                     />
                   ) : imageSrc && (
@@ -900,11 +903,6 @@ const EventView = () => {
                 // bottom-left by construction, not because the stack happens
                 // to measure zero.
                 'lg:absolute lg:inset-x-0 lg:bottom-0 lg:z-40',
-                // Arrives with the content above it, or the nav would be
-                // standing there at full strength while the event is still
-                // fading up behind the cover.
-                'transition-opacity duration-700 ease-out motion-reduce:transition-none',
-                revealed ? 'opacity-100' : 'opacity-0',
               )}
             >
               {/* sample.md 6: a long card above the bottom bar, once
@@ -958,25 +956,6 @@ const EventView = () => {
                   queryKey: ['eventPrayerRequests', data.id],
                 })
               }}
-            />
-          )}
-
-          {/* Only where there is a stream to start: with no video the press
-              would buy nothing and the overlay would be a door onto the
-              room the viewer is already standing in. */}
-          {data && covered && !uncovered && (
-            <JoinEventOverlay
-              title={meta?.name}
-              image={data.image}
-              groupAvatarUrl={data.group_avatar_url}
-              groupName={data.group_name}
-              titleLang={metaLang}
-              titleFontClass={fontClass}
-              onJoin={() => {
-                setJoined(true)
-                track('event_join', { wb_event_id: data.id })
-              }}
-              onExited={() => setUncovered(true)}
             />
           )}
 
