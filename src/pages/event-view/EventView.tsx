@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, Clock, ExternalLink, Globe, MapPin, Play, Users } from 'lucide-react'
+import { Calendar, Clock, ExternalLink, Globe, Loader2, MapPin, Play, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
@@ -585,7 +585,19 @@ const EventView = () => {
             )}
           >
             {isLoading && (
-              <p className="px-4 text-muted-foreground">{t('eventView.loading')}</p>
+              // A spinner alone, centred on the page, rather than a line of
+              // text at its top: the page is still deciding what it is, so
+              // nothing has earned a place in the flow yet.
+              <div
+                role="status"
+                aria-label={t('eventView.loading')}
+                className="flex h-full min-h-[50vh] items-center justify-center"
+              >
+                <Loader2
+                  className="size-8 animate-spin text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </div>
             )}
 
             {error && (

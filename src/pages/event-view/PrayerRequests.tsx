@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2, LogOut, Plus } from 'lucide-react'
+import { Check, CheckCircle2, LogOut } from 'lucide-react'
 import { AnjaliIcon } from './EventBottomNav'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
@@ -35,6 +35,8 @@ import { useWordedT, type WordedT } from './request-wording'
 import {
   defaultIntentionSlug,
   intentionBorder,
+  intentionComposerBorder,
+  intentionComposerTint,
   intentionGradient,
   intentionInk,
   type IntentionCardStyle,
@@ -419,11 +421,6 @@ function PrayerRequestItem({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-[color:var(--card-ink)]">
               {name}
-              {request.is_guest && (
-                <span className="ml-1 text-xs font-normal text-[color:var(--card-muted)]">
-                  {t('prayerRequests.guestBadge')}
-                </span>
-              )}
             </p>
             {request.created_at && (
               <p className="text-xs text-[color:var(--card-muted)]">
@@ -453,20 +450,6 @@ function PrayerRequestItem({
           )}
         </div>
 
-        {request.intention && (
-          <span
-            // Held on white rather than a wash of its own colour, which all
-            // but vanishes once the card behind it is tinted too.
-            className="w-fit rounded-full px-2 py-0.5 text-xs font-medium"
-            style={{
-              background: 'var(--card-chip)',
-              color: intentionTextColor(request.intention.color),
-            }}
-          >
-            {intentionText(request.intention).label}
-          </span>
-        )}
-
         <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[color:var(--card-ink)]">
           {body}
         </p>
@@ -494,6 +477,22 @@ function PrayerRequestItem({
         )}
 
         <div className="mt-1 flex items-center gap-3">
+          {request.intention && (
+            <span
+              // Held on white rather than a wash of its own colour, which
+              // all but vanishes once the card behind it is tinted too.
+              // Bottom row now, level with the pray button, rather than its
+              // own line under the name.
+              className="w-fit shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+              style={{
+                background: 'var(--card-chip)',
+                color: intentionTextColor(request.intention.color),
+              }}
+            >
+              {intentionText(request.intention).label}
+            </span>
+          )}
+
           <span className="flex items-center gap-2 text-xs text-[color:var(--card-muted)]">
             <PrayingSummary eventId={eventId} request={request} />
             {request.is_completed && (
@@ -630,23 +629,19 @@ function Composer({
 
   /** The intention the request will carry: the writer's pick, else Metta. */
   const chosen = intention ?? defaultIntentionSlug(intentionOptions)
+  /** Its own row from the catalog, for the colour this space gave it —
+   * undefined only for the moment before the catalog has loaded. */
+  const chosenOption = intentionOptions.find((option) => option.slug === chosen)
 
   const trimmed = body.trim()
 
   /**
    * One line and nothing else until there is something to send. Writing
-   * opens the intentions — already on Metta — and the send row under them,
-   * so an empty composer is a single field rather than a form.
+   * opens the box into the intentions, the count and the submit button, all
+   * inside its foot — an empty composer is a single field rather than a
+   * form.
    */
   const open = trimmed.length > 0
-
-  /**
-   * Focus alone shows the intentions, so the writer sees them before typing
-   * rather than only once there is a word in the box. They stay while there
-   * is text, so tabbing away mid-sentence does not take them off the form.
-   */
-  const [focused, setFocused] = useState(false)
-  const showIntentions = open || focused
 
   const submit = () => {
     if (!trimmed || trimmed.length > BODY_MAX_LENGTH) return
@@ -666,12 +661,22 @@ function Composer({
     send(guest?.name)
   }
 
+  /**
+   * The box takes its intention's colour only while the composer is in use —
+   * the textarea itself focused, or an intention button just clicked (which
+   * moves focus to the button, still inside this form). At rest, before
+   * either, it is a plain field like any other, so the colour reads as "you
+   * are writing under this intention" rather than decoration.
+   */
+  const [focused, setFocused] = useState(false)
+
   return (
     <form
       className="flex flex-col gap-2 border-b border-[#ECECEC] px-4 py-3"
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
-        // Focus moving between the box and the intentions is still inside.
+        // Focus moving from the box to an intention button, or back, is
+        // still inside the form and so still "in use".
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
       }}
       onSubmit={(e) => {
@@ -679,52 +684,17 @@ function Composer({
         submit()
       }}
     >
-      {/* The collapsed box carries a + at its end, as the mock has it
-          (2-paritta.jpg). It is the affordance, not a second control: the
-          textarea beside it is what a keyboard or a screen reader reaches,
-          so the chip is hidden from both and a tap on it only puts the
-          caret in the box. It goes once the composer is open — the mock's
-          open state has no + either (2b-paritta-composer-open.jpg). */}
-      <div className="relative">
-        <textarea
-          ref={input}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          maxLength={BODY_MAX_LENGTH}
-          rows={open ? 3 : 1}
-          placeholder={t('prayerRequests.composerPlaceholder')}
-          aria-label={t('prayerRequests.composerPlaceholder')}
-          className={cn(
-            // `block`, not the textarea's own inline-block: inline leaves
-            // descender space under the box inside the wrapper, which makes
-            // the wrapper taller than the box and drops the centred + below
-            // the middle of it.
-            'block w-full resize-none rounded-md border border-[#ECECEC] p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            // Room for the chip, so a long placeholder in another language
-            // stops short of it instead of running underneath.
-            !open && 'pr-11',
-          )}
-        />
-        {!open && (
-          <span
-            aria-hidden
-            onClick={() => input.current?.focus()}
-            className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#F2F1EF] text-[#55504B] transition-colors hover:bg-[#E7E5E2]"
-          >
-            <Plus className="size-4" />
-          </span>
-        )}
-      </div>
-      {showIntentions && intentionOptions.length > 0 && (
-        /* The intentions as their own colours, named underneath: the colour
-           is what the request is marked with once posted, so choosing one
-           should show it, not a word in a list. One is always chosen — Metta
-           until the writer says otherwise — so tapping the chosen one again
-           leaves it alone rather than clearing it. */
+      {intentionOptions.length > 0 && (
+        /* Between the panel's own heading above and the box below: the
+           intentions as their own colours, named underneath — the colour is
+           what the request is marked with once posted, so choosing one
+           should show it, not a word in a list. One is always chosen —
+           Metta until the writer says otherwise — so tapping the chosen one
+           again leaves it alone rather than clearing it. */
         <fieldset
           className="flex flex-col gap-2"
-          // A tap on a disc must not pull focus off the box first: the blur
-          // would hide the intentions before the tap lands.
+          // A tap on a disc must not pull focus off the form first: the
+          // blur check above only sees it land on the disc if this runs.
           onMouseDown={(e) => e.preventDefault()}
         >
           <legend className="pb-1 text-sm font-medium text-[#222222]">
@@ -800,16 +770,48 @@ function Composer({
         </fieldset>
       )}
 
-      {open && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="ml-auto text-xs text-muted-foreground">
-            {body.length}/{BODY_MAX_LENGTH}
-          </span>
-          <Button type="submit" size="sm" disabled={!trimmed || mutation.isPending}>
-            {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
-          </Button>
-        </div>
-      )}
+      <div className="relative">
+        <textarea
+          ref={input}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          maxLength={BODY_MAX_LENGTH}
+          rows={open ? 3 : 1}
+          placeholder={t('prayerRequests.composerPlaceholder')}
+          aria-label={t('prayerRequests.composerPlaceholder')}
+          // Tinted to the intention the request will carry — Metta until
+          // the writer picks another — only while the composer is in use;
+          // at rest the box is plain. A lighter wash of that intention's own
+          // catalog colour (this space's own row, not the app's fixed
+          // palette), light enough that the words being typed still lead.
+          style={
+            focused
+              ? {
+                  backgroundColor: intentionComposerTint(chosen, chosenOption?.color),
+                  borderColor: intentionComposerBorder(chosen, chosenOption?.color),
+                }
+              : undefined
+          }
+          className={cn(
+            'block w-full resize-none rounded-md border p-2 text-sm text-[#3D3D3A] placeholder:text-[#4a443f] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            !focused && 'border-[#ECECEC]',
+            // Room at the foot of the box for the count and the submit
+            // button, now that they sit inside it rather than below.
+            open && 'pb-9',
+          )}
+        />
+        {open && (
+          <div className="absolute inset-x-2 bottom-2 flex items-center justify-end gap-2">
+            <span className="text-xs text-muted-foreground">
+              {body.length}/{BODY_MAX_LENGTH}
+            </span>
+            <Button type="submit" size="sm" disabled={!trimmed || mutation.isPending}>
+              {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
+            </Button>
+          </div>
+        )}
+      </div>
+
       {mutation.isError && (
         <p className="text-xs text-destructive">{errorMessage(mutation.error, t)}</p>
       )}

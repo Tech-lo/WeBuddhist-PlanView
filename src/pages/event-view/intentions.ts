@@ -116,6 +116,44 @@ export function intentionBorder(slug: string | null | undefined): string {
 }
 
 /**
+ * `hex` mixed with white; `amount` 0 is `hex` itself, 1 is white. Anything
+ * that is not a plain 6-digit hex colour comes back unchanged, so a bad or
+ * missing catalog colour fails safe rather than throwing.
+ */
+export function lightenColor(hex: string, amount: number): string {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!match) return hex
+  const value = parseInt(match[1], 16)
+  const channel = (shift: number) => (value >> shift) & 0xff
+  const mixed = (shift: number) =>
+    Math.round(channel(shift) + (255 - channel(shift)) * amount)
+  const toHex = (n: number) => n.toString(16).padStart(2, '0')
+  return `#${toHex(mixed(16))}${toHex(mixed(8))}${toHex(mixed(0))}`
+}
+
+/**
+ * The composer box's own wash: the chosen intention's own catalog colour —
+ * `color`, as the backend sends it for this space's row, not the app's
+ * fixed palette below — lightened so it still reads behind the words being
+ * typed instead of competing with them. `color` is undefined only before
+ * the catalog has loaded, when `slug`'s fixed tint stands in for a moment.
+ */
+export function intentionComposerTint(
+  slug: string | null | undefined,
+  color: string | null | undefined,
+): string {
+  return lightenColor(color || intentionTint(slug), 0.45)
+}
+
+/** The composer box's border, lightened to match `intentionComposerTint`. */
+export function intentionComposerBorder(
+  slug: string | null | undefined,
+  color: string | null | undefined,
+): string {
+  return lightenColor(color || intentionBorder(slug), 0.2)
+}
+
+/**
  * The intentions a selected card sets its text in white on. Prosperity is
  * absent: white on that yellow is unreadable at any depth it would still be
  * yellow at, so it keeps the body ink.
