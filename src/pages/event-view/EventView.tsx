@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, Check, CircleAlert, Clock, Download, ExternalLink, Loader2, MapPin, Play, Share2, Users } from 'lucide-react'
+import { Calendar, CalendarDays, Check, Clock, Download, ExternalLink, Loader2, MapPin, Play, Share2, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
@@ -188,7 +188,7 @@ function labelledVideos(videos: EventYoutube[]) {
 
 /**
  * The live player and the bar under it: the globe menu ("🌐 English ▾") on
- * the left, "Download app" in the middle and, on a phone, "Detail" on the
+ * the left, on a phone "Detail" in the middle, and "Download app" on the
  * right.
  *
  * On a phone the two are pinned to the top of the shell with the tabs under
@@ -303,17 +303,32 @@ function LiveVideo({
       )}
 
       {/* The design's bar under the player: the language menu on the left,
-          "Download app" in the middle and, on a phone, "Detail" on the
+          on a phone "Detail" in the middle and "Download app" on the
           right. On a phone it is a white strip across the screen; from `lg`
-          up, a plain row under the rounded player with "Download app" at
-          its right, where the details are already on screen. */}
+          up, a plain row under the rounded player with "Download app" and
+          "Share" at its right, where the details are already on screen. */}
       <div className="flex h-12 items-center gap-2 border-b border-[#ECECEC] bg-white px-3 lg:h-auto lg:gap-3 lg:border-0 lg:bg-transparent lg:px-0">
         <StreamMenu
           items={menuItems}
           value={language}
           onPick={pickStream}
         />
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 lg:justify-end">
+        <div className="flex min-w-0 flex-1 justify-center lg:hidden">
+          <button
+            type="button"
+            onClick={onDetails}
+            aria-pressed={detailsOpen}
+            style={detailsOpen ? { color: '#87152b' } : undefined}
+            className={cn(
+              'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-1 text-sm transition-colors lg:hidden',
+              detailsOpen ? 'font-semibold' : 'text-[#222222] hover:text-[#6b6560]',
+            )}
+          >
+            <CalendarDays className="size-5" strokeWidth={1.5} aria-hidden="true" />
+            {t('eventView.detail')}
+          </button>
+        </div>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 lg:flex-1 lg:justify-end">
           {/* This event's app link: it opens the app on this event when it
               is installed and sends the visitor to their store when it is
               not. A new tab, so the ceremony keeps playing here. */}
@@ -341,19 +356,6 @@ function LiveVideo({
             {share.copied ? t('eventView.linkCopied') : t('eventView.share')}
           </button>
         </div>
-        <button
-          type="button"
-          onClick={onDetails}
-          aria-pressed={detailsOpen}
-          style={detailsOpen ? { color: '#87152b' } : undefined}
-          className={cn(
-            'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-1 text-sm transition-colors lg:hidden',
-            detailsOpen ? 'font-semibold' : 'text-[#222222] hover:text-[#6b6560]',
-          )}
-        >
-          <CircleAlert className="size-5" strokeWidth={1.5} aria-hidden="true" />
-          {t('eventView.detail')}
-        </button>
       </div>
     </div>
   )

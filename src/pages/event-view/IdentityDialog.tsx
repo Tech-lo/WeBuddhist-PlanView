@@ -227,6 +227,14 @@ export function IdentityDialog({
             nameInput.current.focus()
           }
         }}
+        // Only a tap on the dim backdrop closes it. Anything else outside the
+        // box was drawn by someone else — a password manager's or autofill's
+        // icon over the phone field, reCAPTCHA's layer — and a tap meant for
+        // the field must not throw away a sign-in half done.
+        onPointerDownOutside={(event) => {
+          const target = event.target as Element | null
+          if (!target?.closest?.('[data-slot="dialog-overlay"]')) event.preventDefault()
+        }}
       >
         <DialogHeader className="text-center">
           <DialogTitle className="text-center text-lg">
