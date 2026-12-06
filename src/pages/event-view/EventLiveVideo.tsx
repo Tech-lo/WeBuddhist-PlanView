@@ -5,7 +5,14 @@ import { track } from '@/lib/track'
 import VideoContent from '@/pages/plan-view/micro-components/subtask/Video-Content'
 
 // YouTube player states (YT.PlayerState).
+const UNSTARTED = -1
+const PAUSED = 2
 const BUFFERING = 3
+const CUED = 5
+
+/** How long after turning the sound on to look whether the browser stopped
+ * the video for it. The refusal lands within a few hundred milliseconds. */
+const SOUND_CHECK_MS = 1500
 
 /**
  * The event's live stream, with tracking:
@@ -17,9 +24,14 @@ const BUFFERING = 3
  *   total watch time. `muted` says whether the sound was off at that moment.
  *
  * `autoPlay` starts the video muted on load, as browsers allow autoplay only
- * without sound, so the stream is already running and buffered behind the
- * join cover. `soundOn` turns it up where it stands: joining is a press, and
- * a press is the gesture the browser was waiting for.
+ * without sound, so the stream is already running and buffered. `soundOn`
+ * turns it up where it stands, once the viewer has pressed something on the
+ * page — the gesture the browser was waiting for.
+ *
+ * A browser that still refuses (some in-app browsers allow sound only for a
+ * tap inside the player itself) answers an unmute by stopping the video.
+ * That is caught: the video goes back to playing muted, and
+ * `onSoundRefused` tells the page to stop asking.
  */
 export default function EventLiveVideo({
   url,
@@ -27,6 +39,7 @@ export default function EventLiveVideo({
   language,
   autoPlay = false,
   soundOn = false,
+  onSoundRefused,
 }: {
   url: string
   eventId: string
@@ -34,6 +47,8 @@ export default function EventLiveVideo({
   autoPlay?: boolean
   /** The viewer has joined the event, so the stream plays out loud. */
   soundOn?: boolean
+  /** The browser stopped the video rather than let it play out loud. */
+  onSoundRefused?: () => void
 }) {
   const videoId = extractYouTubeId(url)
 
@@ -76,29 +91,76 @@ export default function EventLiveVideo({
     )
   }, [])
 
+  /** Whether the page wants sound, for the callbacks below to read. */
+  const wantsSound = useRef(soundOn)
+
+  const refusedRef = useRef(onSoundRefused)
+  useEffect(() => {
+    refusedRef.current = onSoundRefused
+  }, [onSoundRefused])
+
+  /**
+   * After an unmute, whether the browser stopped the video instead. If it
+   * did, it plays on muted — a muted stream is always allowed, a stopped one
+   * helps nobody — and the page is told, so it does not try again on every
+   * tap and stop the video each time.
+   */
+  const soundCheck = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const checkSound = useCallback(
+    (target: YouTubePlayer) => {
+      clearTimeout(soundCheck.current)
+      soundCheck.current = setTimeout(() => {
+        if (player.current !== target || !wantsSound.current) return
+        Promise.resolve(target.getPlayerState()).then(
+          (state) => {
+            if (state !== PAUSED && state !== UNSTARTED && state !== CUED) return
+            try {
+              target.mute()
+              target.playVideo()
+            } catch {
+              return
+            }
+            readMuted()
+            track('live_stream_sound_refused', {
+              wb_event_id: info.current.eventId,
+              stream_language: info.current.language,
+              video_id: info.current.videoId ?? undefined,
+            })
+            refusedRef.current?.()
+          },
+          () => {},
+        )
+      }, SOUND_CHECK_MS)
+    },
+    [readMuted],
+  )
+
+  useEffect(() => () => clearTimeout(soundCheck.current), [])
+
   /**
    * Turns the sound on where the stream already stands, rather than starting
    * it over: it has been playing muted since the page loaded.
    *
-   * Joining is a click, so the document has been activated and the browser
-   * allows sound from here on; the player may still be loading, though, so
-   * the wish is kept in a ref and `onReady` applies it as well.
+   * The page only asks once the viewer has pressed something, so the browser
+   * should allow sound from here on; the player may still be loading,
+   * though, so the wish is kept in a ref and `onReady` applies it as well.
    */
-  const wantsSound = useRef(soundOn)
   const applySound = useCallback(() => {
     const target = player.current
     if (!target || !wantsSound.current) return
     try {
       target.unMute()
       target.setVolume(100)
-      // Autoplay the browser turned down, or a stream paused while the cover
-      // was up, still has to be started; one already playing ignores this.
+      // Autoplay the browser turned down still has to be started; a stream
+      // already playing ignores this.
       target.playVideo()
       readMuted()
     } catch {
       // The player went away mid-switch; the next one picks the wish up.
+      return
     }
-  }, [readMuted])
+    checkSound(target)
+  }, [readMuted, checkSound])
 
   useEffect(() => {
     wantsSound.current = soundOn

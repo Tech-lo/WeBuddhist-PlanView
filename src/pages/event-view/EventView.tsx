@@ -140,6 +140,32 @@ function resolveVideoLanguage(
   return languages.includes('hi') ? 'hi' : languages[0]
 }
 
+/**
+ * Whether `event` is a press the browser counts as the viewer's own — the
+ * only kind after which it lets a video play out loud.
+ *
+ * Not every touch: a finger fires `pointerdown` the moment it lands, scroll
+ * or not, and unmuting on that stops the video on most phones, since the
+ * browser has not yet decided it was a tap. A tap ends in `pointerup` (a
+ * scroll ends in `pointercancel` instead), and then a `click`. Where the
+ * browser can say for itself (`navigator.userActivation`), it is asked.
+ */
+function isUserActivation(event: Event): boolean {
+  const activation = (navigator as { userActivation?: { isActive: boolean } }).userActivation
+  if (activation) return activation.isActive
+  switch (event.type) {
+    case 'keydown':
+      return (event as KeyboardEvent).key !== 'Escape'
+    case 'pointerdown':
+      return (event as PointerEvent).pointerType === 'mouse'
+    case 'pointerup':
+    case 'click':
+      return true
+    default:
+      return false
+  }
+}
+
 /** Prayer requests are translated into every site language; the backend reads
  * a code it has no translations for as English. */
 function toPrayerLanguage(language: string | undefined): PrayerLanguage {
@@ -173,6 +199,7 @@ function LiveVideo({
   pageLanguage,
   onLanguageChange,
   soundOn,
+  onSoundRefused,
   fallback,
 }: {
   eventId: string
@@ -185,6 +212,8 @@ function LiveVideo({
   onLanguageChange: (language: string) => void
   /** The viewer has joined, so the stream plays out loud. */
   soundOn: boolean
+  /** The browser stopped the video rather than let it play out loud. */
+  onSoundRefused: () => void
 }) {
   const { t } = useTranslation()
 
@@ -257,6 +286,7 @@ function LiveVideo({
           language={current.language}
           autoPlay
           soundOn={soundOn}
+          onSoundRefused={onSoundRefused}
         />
       ) : (
         fallback
@@ -391,12 +421,19 @@ const EventView = () => {
   const [chantOpen, setChantOpen] = useState(false)
 
   /**
-   * The viewer has touched the page, so the stream may play out loud. There
-   * is no join screen: the first touch anywhere is the gesture the browser
-   * wants before it allows sound. Starts false on every visit, since a reload
-   * does not inherit the permission.
+   * The viewer has pressed something on the page, so the stream may play out
+   * loud. There is no join screen: the first tap or key press anywhere is
+   * the gesture the browser wants before it allows sound. Starts false on
+   * every visit, since a reload does not inherit the permission.
    */
   const [joined, setJoined] = useState(false)
+  /**
+   * The browser stopped the video rather than let it play out loud, even
+   * after a press (some in-app browsers allow sound only for a tap inside
+   * the player). The player went back to muted, and the page stops asking:
+   * the player's own unmute button is the way to sound there.
+   */
+  const [soundRefused, setSoundRefused] = useState(false)
 
   const { hasIdentity } = useAuth()
   const queryClient = useQueryClient()
@@ -518,26 +555,32 @@ const EventView = () => {
     refetchOnWindowFocus: false,
   })
 
-  // The first touch anywhere turns the stream's sound on. A tap inside the
-  // YouTube frame never reaches the page, but it moves focus into the frame,
-  // which shows up as the window losing focus to an iframe.
+  // The first tap or key press anywhere turns the stream's sound on. Not a
+  // scroll: the browser does not count one as a press, and unmuting on it
+  // makes the browser stop the video instead (see `isUserActivation`). A tap
+  // inside the YouTube frame never reaches the page, but it moves focus into
+  // the frame, which shows up as the window losing focus to an iframe.
   useEffect(() => {
     if (joined || !data?.youtube?.length) return
     const join = () => {
       setJoined(true)
       track('event_join', { wb_event_id: data.id })
     }
+    const onPress = (event: Event) => {
+      if (isUserActivation(event)) join()
+    }
     const onBlur = () => {
       setTimeout(() => {
         if (document.activeElement?.tagName === 'IFRAME') join()
       }, 0)
     }
-    window.addEventListener('pointerdown', join, { once: true, capture: true })
-    window.addEventListener('keydown', join, { once: true, capture: true })
+    // Not `once`: a press that does not count (a scroll's first touch) must
+    // leave the listener for the tap that follows. Joining removes them all.
+    const presses = ['pointerdown', 'pointerup', 'click', 'keydown'] as const
+    for (const type of presses) window.addEventListener(type, onPress, { capture: true })
     window.addEventListener('blur', onBlur)
     return () => {
-      window.removeEventListener('pointerdown', join, { capture: true })
-      window.removeEventListener('keydown', join, { capture: true })
+      for (const type of presses) window.removeEventListener(type, onPress, { capture: true })
       window.removeEventListener('blur', onBlur)
     }
   }, [joined, data])
@@ -667,7 +710,8 @@ const EventView = () => {
                     selectedLanguage={videoLanguage}
                     pageLanguage={language}
                     onLanguageChange={handleVideoLanguageChange}
-                    soundOn={joined}
+                    soundOn={joined && !soundRefused}
+                    onSoundRefused={() => setSoundRefused(true)}
                     fallback={
                       imageSrc ? (
                         <div className="w-full h-48 md:h-72 overflow-hidden lg:rounded-lg">
