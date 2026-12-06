@@ -19,8 +19,10 @@ type Step = 'choose' | 'phone' | 'code' | 'name'
 
 const RECAPTCHA_CONTAINER_ID = 'phone-sign-in-recaptcha'
 
-const inputClassName =
-  'h-11 w-full rounded-lg border border-[#a8a29c] bg-white px-3.5 text-base text-[#222222] shadow-sm outline-none placeholder:text-[#8a847e] focus-visible:border-[#f34645] focus-visible:ring-2 focus-visible:ring-[#f34645]/30'
+const inputBaseClassName =
+  'h-11 rounded-lg border border-[#a8a29c] bg-white px-3.5 text-base text-[#222222] shadow-sm outline-none placeholder:text-[#8a847e] focus-visible:border-[#f34645] focus-visible:ring-2 focus-visible:ring-[#f34645]/30'
+
+const inputClassName = `${inputBaseClassName} w-full`
 
 /** Google's "G", in its four brand colours. */
 function GoogleMark() {
@@ -358,7 +360,7 @@ export function IdentityDialog({
                 aria-label={t('identity.phone.countryLabel')}
                 value={dial}
                 onChange={(e) => setDial(e.target.value)}
-                className={`${inputClassName} w-30 shrink-0 px-2`}
+                className={`${inputBaseClassName} w-28 shrink-0 px-2`}
               >
                 {COUNTRIES.map((c) => (
                   <option key={c.name} value={c.dial}>
@@ -374,7 +376,7 @@ export function IdentityDialog({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="98765 43210"
-                className={`${inputClassName} min-w-0 flex-1`}
+                className={`${inputBaseClassName} min-w-0 flex-1 w-0`}
               />
             </div>
             <p className="text-xs text-muted-foreground">{t('identity.phone.numberHint')}</p>
@@ -394,9 +396,10 @@ export function IdentityDialog({
               id="phone-code"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
+              // No maxLength: an autofilled or pasted "123 456" would be cut to
+              // five digits before the spaces are stripped, leaving Verify disabled.
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="123456"
               className={`${inputClassName} tracking-[0.3em]`}
             />
