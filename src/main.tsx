@@ -9,6 +9,10 @@ import App from "./App.tsx";
 import { AuthProvider } from "@/auth/AuthContext";
 import { DeferredPostHog } from "@/components/DeferredPostHog";
 
+import { guardAgainstStuckBody } from "@/lib/unstick-body";
+
+guardAgainstStuckBody();
+
 const queryClient = new QueryClient();
 
 createRoot(document.getElementById("root")!).render(

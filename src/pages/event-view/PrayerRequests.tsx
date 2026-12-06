@@ -35,6 +35,7 @@ import type {
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
+import { BottomSheet } from '@/components/ui/atom/bottom-sheet'
 import { usePrayBatch } from './use-pray-batch'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { showFallingFlowers } from './falling-flowers'
@@ -642,10 +643,13 @@ function Composer({
   eventId,
   onRequireIdentity,
   onPosted,
+  autoFocus = false,
 }: {
   eventId: string
   onRequireIdentity: (then: () => void) => void
   onPosted: (request: PrayerRequest) => void
+  /** Open with the caret in the box, as in the phone's drawer. */
+  autoFocus?: boolean
 }) {
   const t = useWordedT()
   const intentionText = useIntentionText()
@@ -888,6 +892,7 @@ function Composer({
       <div className="relative px-3 py-3">
         <textarea
           value={body}
+          autoFocus={autoFocus}
           onChange={(e) => setBody(e.target.value)}
           maxLength={BODY_MAX_LENGTH}
           placeholder={t('prayerRequests.composerPlaceholder')}
@@ -937,6 +942,9 @@ export function PrayerRequests({
   selectedIds,
   onToggleSelected,
   selectable,
+  composerOpen,
+  onComposerOpenChange,
+  sheetContainer,
 }: {
   eventId: string
   /** The live stream's language: requests are listed translated into it. */
@@ -958,6 +966,11 @@ export function PrayerRequests({
    * are all withheld rather than leading to an empty picker.
    */
   selectable: boolean
+  /** The phone's request drawer: opened from the bar under the player. */
+  composerOpen: boolean
+  onComposerOpenChange: (open: boolean) => void
+  /** Where the drawer is drawn: the app's shell. */
+  sheetContainer: HTMLElement | null
 }) {
   const { i18n } = useTranslation()
   const t = useWordedT()
@@ -970,12 +983,12 @@ export function PrayerRequests({
   /** The viewer's own request they asked to delete, while the confirm is up. */
   const [pendingDelete, setPendingDelete] = useState<PrayerRequest | null>(null)
 
-  // Mine needs an identity to match requests against. Without one there is
-  // nothing to show under it, so the second chip is oldest first instead.
-  const filters: RequestFilter[] = ['newest', hasIdentity ? 'mine' : 'oldest']
+  // Mine needs an identity to match requests against, so the filters are for
+  // signed-in viewers only; everyone else just sees the newest first.
+  const filters: RequestFilter[] = ['newest', 'mine']
   // A choice no longer on offer — Mine after signing out, Oldest once an
   // identity is chosen — falls back to Newest.
-  const activeFilter: RequestFilter = filters.includes(filter) ? filter : 'newest'
+  const activeFilter: RequestFilter = hasIdentity && filters.includes(filter) ? filter : 'newest'
   const showingMine = activeFilter === 'mine'
   const sort: RequestSort = activeFilter === 'oldest' ? 'oldest' : 'newest'
 
@@ -1183,16 +1196,38 @@ export function PrayerRequests({
         </div>
       </header>
 
-      <Composer
-        eventId={eventId}
-        onRequireIdentity={requireIdentity}
-        onPosted={handlePosted}
-      />
+      {/* From `lg` up the composer is on the page; on a phone the bar under
+          the player opens it in a drawer instead (below). */}
+      <div className="max-lg:hidden">
+        <Composer
+          eventId={eventId}
+          onRequireIdentity={requireIdentity}
+          onPosted={handlePosted}
+        />
+      </div>
+
+      <BottomSheet
+        open={composerOpen}
+        onOpenChange={onComposerOpenChange}
+        title={t('prayerRequests.composerBar')}
+        container={sheetContainer}
+        className="lg:hidden"
+      >
+        <Composer
+          autoFocus
+          eventId={eventId}
+          onRequireIdentity={requireIdentity}
+          onPosted={() => {
+            handlePosted()
+            onComposerOpenChange(false)
+          }}
+        />
+      </BottomSheet>
 
       <div className="flex items-center justify-between gap-2 px-4 pb-2">
-        {/* Newest and Mine with an identity; Newest and Oldest without. */}
+        {/* Newest and Mine, for a signed-in viewer only. */}
         <div role="group" className="flex items-center gap-1.5">
-          {filters.map((key) => (
+          {hasIdentity && filters.map((key) => (
             <button
               key={key}
               type="button"

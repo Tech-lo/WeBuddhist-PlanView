@@ -244,6 +244,10 @@ export function IdentityDialog({
       type="button"
       onClick={() => {
         setError(undefined)
+        // A reCAPTCHA challenge closed unsolved leaves Firebase's send pending
+        // for good, so `busy` would never clear and Send would stay disabled.
+        // Going back is the way out of that, so it frees the buttons.
+        setBusy(false)
         setStep(to)
       }}
       className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-[#3D3D3A]"

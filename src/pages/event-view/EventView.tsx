@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, CalendarDays, Check, Clock, Download, ExternalLink, Loader2, MapPin, Play, Share2, Users } from 'lucide-react'
+import { Calendar, CalendarDays, Check, Clock, ExternalLink, Loader2, MapPin, Play, Share2, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
@@ -21,7 +21,9 @@ import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event
 import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
-import EventTabs, { type EventTab } from './EventTabs'
+import RequestBar from './RequestBar'
+import { BottomSheet } from '@/components/ui/atom/bottom-sheet'
+import { useMediaQuery } from '@/lib/use-media-query'
 import InAppPane from './InAppPane'
 import parittaOffering from '@/assets/images/paritta-offering.webp'
 import { SHOW_GET_APP, eventOpenUrl } from '@/lib/app-store'
@@ -56,6 +58,26 @@ const fetchEventById = async (eventId: string): Promise<EventDetail> => {
 // The backend returns language codes uppercase (e.g. "EN").
 const sameLang = (a: string | undefined, b: string) =>
   (a ?? '').toLowerCase() === b.toLowerCase()
+
+/** A phone with a download arrow on its screen (lucide has none). */
+function PhoneDownloadIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="6" y="2" width="12" height="20" rx="2.5" />
+      <path d="M12 7v6m0 0-2.5-2.5M12 13l2.5-2.5" />
+      <path d="M10.5 18.5h3" />
+    </svg>
+  )
+}
 
 /** The event's name and description in `language`, else English, else
  * whatever the event has — a title has to render. */
@@ -339,7 +361,7 @@ function LiveVideo({
             onClick={() => track('download_app_click', { wb_event_id: eventId })}
             className="flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-[#a9683f] px-3.5 text-sm font-medium text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
           >
-            <Download className="size-4 shrink-0" aria-hidden="true" />
+            <PhoneDownloadIcon className="size-5 shrink-0" />
             <span className="truncate">{t('eventView.downloadApp')}</span>
           </a>
           {/* Wide screens only: a phone shares from its tab. */}
@@ -395,9 +417,7 @@ function ChantButton({
 const EventView = () => {
   const { t, i18n } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
-  const [params, setParams] = useSearchParams()
-  const location = useLocation()
-  const navigate = useNavigate()
+  const [params] = useSearchParams()
   /**
    * The language this page is read in: what the event's own text is asked
    * for, and what the requests are translated into.
@@ -435,9 +455,13 @@ const EventView = () => {
   // from the details to the requests instead of leaving the event; on the
   // requests it behaves as usual. Older links (`?tab=paritta`, or none,
   // which used to open on the stream) land on the requests.
-  const tabParam = params.get('tab')
-  const tab: EventTab =
-    tabParam === 'details' ? 'details' : SHOW_GET_APP && tabParam === 'app' ? 'app' : 'paritta'
+  /** The event's details, in a drawer on a phone (on the page from `lg` up). */
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  /** The request drawer, opened from the bar under the player. */
+  const [composerOpen, setComposerOpen] = useState(false)
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  // State, not a ref: the drawers need the shell element to render into.
+  const [shell, setShell] = useState<HTMLElement | null>(null)
 
   /**
    * Requests ticked for a chant (sample.md 2 and 6).
@@ -519,45 +543,6 @@ const EventView = () => {
   const closeChant = () => {
     setChantOpen(false)
     setChantSelection(new Map())
-  }
-
-  /**
-   * Switching panes from the tabs under the player. Leaving the requests
-   * drops any ticks made for a chant, so they do not wait unseen behind
-   * another tab.
-   */
-  const goToTab = (next: EventTab) => {
-    if (next === tab) return
-    track('event_tab_open', { wb_event_id: eventId, tab: next })
-    closeChant()
-    if (next === 'paritta') {
-      // Back to the base page. If this visit pushed the pane on top of it,
-      // step back so the history does not grow a loop of requests > details
-      // > requests; otherwise (arrived straight on a pane's link) replace it.
-      if (location.state?.pushedFromRequests) navigate(-1)
-      else
-        setParams(
-          (prev) => {
-            const out = new URLSearchParams(prev)
-            out.delete('tab')
-            return out
-          },
-          { replace: true },
-        )
-      return
-    }
-    setParams(
-      (prev) => {
-        const out = new URLSearchParams(prev)
-        out.set('tab', next)
-        return out
-      },
-      // From the requests a pane is a new step (back returns to them);
-      // between panes it swaps in place, so back still goes to the requests.
-      tab === 'paritta'
-        ? { state: { pushedFromRequests: true } }
-        : { replace: true, state: location.state },
-    )
   }
 
   // Pinned to the whole frame and never moved, so it measures the frame
@@ -657,6 +642,100 @@ const EventView = () => {
     [data.start_time, data.end_time].filter(Boolean).join(' – ') +
       (data.timezone ? ` (${data.timezone})` : '')
 
+  /** The event's details: one body, shown on the page or in the phone's drawer. */
+  const detailsBody = data ? (
+    <>
+    <div className="flex flex-col gap-3">
+      {/* The viewer's avatar sits with the title on a phone;
+          from `lg` up it is in the shell's top right. */}
+      <div className="flex items-start justify-between gap-3">
+        <h1
+          lang={metaLang}
+          className={`min-w-0 text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
+        >
+          {meta?.name}
+        </h1>
+        <UserMenu className="static shrink-0 lg:hidden" />
+      </div>
+
+      {meta?.description && (
+        <EventDescription
+          text={meta.description}
+          fontClass={fontClass}
+          lang={metaLang}
+        />
+      )}
+
+      {data.is_recurring && (
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="outline">{t('eventView.recurring')}</Badge>
+        </div>
+      )}
+
+      <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
+        <li className="flex items-center gap-2">
+          <Calendar className="h-4 w-4 text-muted-foreground" />
+          <span>{dateRange}</span>
+        </li>
+        {timeRange && (
+          <li className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-muted-foreground" />
+            <span>{timeRange}</span>
+          </li>
+        )}
+        {data.location?.name && (
+          <li className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-muted-foreground" />
+            {data.location.latitude != null && data.location.longitude != null ? (
+              <a
+                href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4"
+              >
+                {data.location.name}
+              </a>
+            ) : (
+              <span>{data.location.name}</span>
+            )}
+          </li>
+        )}
+        {!!data.participant_count && (
+          <li className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-muted-foreground" />
+            <span>
+              {t('eventView.participants', { count: data.participant_count })}
+            </span>
+          </li>
+        )}
+      </ul>
+    </div>
+
+    {links.length > 0 && (
+      <div className="flex flex-col gap-2">
+        <h2 className="text-lg font-medium text-[#3D3D3A]">
+          {t('eventView.links')}
+        </h2>
+        {links.map((link) => (
+          <a
+            key={link.id}
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
+          >
+            <ExternalLink className="h-4 w-4 shrink-0" />
+            {link.label ?? link.url}
+          </a>
+        ))}
+      </div>
+    )}
+
+    {/* The space's own posts, under the event itself. */}
+    <SpacePosts groupId={data.group_id} groupName={data.group_name} />
+    </>
+  ) : null
+
   return (
     <>
       {/* Measures where the viewer's screen falls inside the frame. Fixed to
@@ -682,6 +761,7 @@ const EventView = () => {
        * result, so the app slides away with the frame at either end.
        */}
       <main
+        ref={setShell}
         style={visible ? { top: visible.top, height: visible.height } : undefined}
         className="fixed inset-x-0 top-0 max-w-[720px] lg:max-w-[1120px] mx-auto flex h-[100dvh] flex-col overflow-hidden bg-background"
       >
@@ -760,8 +840,8 @@ const EventView = () => {
                     soundOn={joined && !soundRefused}
                     onSoundRefused={() => setSoundRefused(true)}
                     share={shareController}
-                    detailsOpen={tab === 'details'}
-                    onDetails={() => goToTab(tab === 'details' ? 'paritta' : 'details')}
+                    detailsOpen={detailsOpen}
+                    onDetails={() => setDetailsOpen((open) => !open)}
                     fallback={
                       imageSrc ? (
                         <div className="w-full h-48 md:h-72 overflow-hidden lg:rounded-lg">
@@ -776,110 +856,17 @@ const EventView = () => {
                   />
                 </div>
 
-                {/* "Event details": a tab's pane on a phone, the rest of the
-                    left column from `lg` up. */}
-                <div
-                  className={cn(
-                    'flex flex-col gap-6',
-                    'max-lg:order-3 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:px-4 max-lg:pb-24 max-lg:pt-5',
-                    tab !== 'details' && 'max-lg:hidden',
-                  )}
-                >
-                  <div className="flex flex-col gap-3">
-                    {/* The viewer's avatar sits with the title on a phone;
-                        from `lg` up it is in the shell's top right. */}
-                    <div className="flex items-start justify-between gap-3">
-                      <h1
-                        lang={metaLang}
-                        className={`min-w-0 text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
-                      >
-                        {meta?.name}
-                      </h1>
-                      <UserMenu className="static shrink-0 lg:hidden" />
-                    </div>
-
-                    {meta?.description && (
-                      <EventDescription
-                        text={meta.description}
-                        fontClass={fontClass}
-                        lang={metaLang}
-                      />
-                    )}
-
-                    {data.is_recurring && (
-                      <div className="flex flex-wrap gap-2">
-                        <Badge variant="outline">{t('eventView.recurring')}</Badge>
-                      </div>
-                    )}
-
-                    <ul className="flex flex-col gap-2 text-sm text-[#3D3D3A]">
-                      <li className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-muted-foreground" />
-                        <span>{dateRange}</span>
-                      </li>
-                      {timeRange && (
-                        <li className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-muted-foreground" />
-                          <span>{timeRange}</span>
-                        </li>
-                      )}
-                      {data.location?.name && (
-                        <li className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 text-muted-foreground" />
-                          {data.location.latitude != null && data.location.longitude != null ? (
-                            <a
-                              href={`https://www.google.com/maps?q=${data.location.latitude},${data.location.longitude}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="underline underline-offset-4"
-                            >
-                              {data.location.name}
-                            </a>
-                          ) : (
-                            <span>{data.location.name}</span>
-                          )}
-                        </li>
-                      )}
-                      {!!data.participant_count && (
-                        <li className="flex items-center gap-2">
-                          <Users className="h-4 w-4 text-muted-foreground" />
-                          <span>
-                            {t('eventView.participants', { count: data.participant_count })}
-                          </span>
-                        </li>
-                      )}
-                    </ul>
-                  </div>
-
-                  {links.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-lg font-medium text-[#3D3D3A]">
-                        {t('eventView.links')}
-                      </h2>
-                      {links.map((link) => (
-                        <a
-                          key={link.id}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2 text-sm underline underline-offset-4 break-all"
-                        >
-                          <ExternalLink className="h-4 w-4 shrink-0" />
-                          {link.label ?? link.url}
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* The space's own posts, under the event itself. */}
-                  <SpacePosts groupId={data.group_id} groupName={data.group_name} />
-                </div>
+                {/* "Event details": on the page from `lg` up. On a phone they
+                    open in a drawer from the bar under the player. */}
+                {isDesktop && (
+                  <div className="flex flex-col gap-6">{detailsBody}</div>
+                )}
               </section>
 
-              {/* The tabs under the player, on a phone. */}
-              <EventTabs
-                tab={tab}
-                onTabChange={goToTab}
+              {/* On a phone, under the player: the way into the request
+                  drawer, and Share. */}
+              <RequestBar
+                onOpen={() => setComposerOpen(true)}
                 onShare={shareController.share}
                 shared={shareController.copied}
                 className="max-lg:order-2 lg:hidden"
@@ -908,7 +895,6 @@ const EventView = () => {
                   // foot padding lets the last request clear the floating
                   // share button.
                   'max-lg:order-3 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:pb-24',
-                  tab !== 'paritta' && 'max-lg:hidden',
                 )}
               >
                 {/* Web view only: the app pane above the requests. A phone
@@ -952,6 +938,9 @@ const EventView = () => {
                   selectedIds={new Set(chantSelection.keys())}
                   onToggleSelected={toggleChantSelection}
                   selectable={canChant}
+                  composerOpen={composerOpen}
+                  onComposerOpenChange={setComposerOpen}
+                  sheetContainer={shell}
                 />
 
                 {/* Directly under the requests, from `lg` up. Below that the
@@ -965,23 +954,6 @@ const EventView = () => {
                   </div>
                 )}
               </aside>
-
-              {/* The way into the app: a pane on a phone (the web view has its
-                  own above the requests). Off unless VITE_SHOW_GET_APP. */}
-              {SHOW_GET_APP && (
-                <div
-                  className={cn(
-                    'lg:hidden max-lg:order-3 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:px-4 max-lg:pb-24 max-lg:pt-5',
-                    tab !== 'app' && 'max-lg:hidden',
-                  )}
-                >
-                  <InAppPane
-                    eventId={data.id}
-                    spaceName={data.group_sub_title || data.group_name}
-                    avatarUrl={data.group_avatar_url}
-                  />
-                </div>
-              )}
             </div>
             )}
           </div>
@@ -1015,10 +987,7 @@ const EventView = () => {
                   requests column instead. */}
               {canChant && chantSelection.size > 0 && (
                 <div
-                  className={cn(
-                    'border-t border-[#f0e4d2] bg-background px-4 py-3 lg:hidden',
-                    tab !== 'paritta' && 'max-lg:hidden',
-                  )}
+                  className="border-t border-[#f0e4d2] bg-background px-4 py-3 lg:hidden"
                 >
                   <ChantButton
                     count={chantSelection.size}
@@ -1046,6 +1015,19 @@ const EventView = () => {
                 })
               }}
             />
+          )}
+
+          {/* The phone's details drawer. Mounted only while open, so the
+              details are never on the page twice. */}
+          {!isDesktop && (
+            <BottomSheet
+              open={detailsOpen}
+              onOpenChange={setDetailsOpen}
+              title={t('eventView.tabs.details')}
+              container={shell}
+            >
+              <div className="flex flex-col gap-6 px-4 pb-4 pt-2">{detailsBody}</div>
+            </BottomSheet>
           )}
 
           <IdentityDialog
