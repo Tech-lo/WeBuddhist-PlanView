@@ -530,23 +530,7 @@ function PrayerRequestItem({
         )}
 
         <div className="mt-1 flex items-center gap-3">
-          {request.intention && (
-            <span
-              // Held on white rather than a wash of its own colour, which
-              // all but vanishes once the card behind it is tinted too.
-              // Bottom row now, level with the pray button, rather than its
-              // own line under the name.
-              className="w-fit shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
-              style={{
-                background: 'var(--card-chip)',
-                color: intentionTextColor(request.intention.color),
-              }}
-            >
-              {intentionText(request.intention).label}
-            </span>
-          )}
-
-          <span className="flex items-center gap-2 text-xs text-[color:var(--card-muted)]">
+          <span className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[color:var(--card-muted)]">
             <PrayingSummary eventId={eventId} request={request} />
             {request.is_completed && (
               <span className="flex items-center gap-1 text-emerald-700">
@@ -555,6 +539,27 @@ function PrayerRequestItem({
               </span>
             )}
           </span>
+
+          {/* The intention sits beside the joined hands (or the delete, on
+              the writer's own request), so what is being asked for is read
+              together with the button that answers it. The pair holds the
+              right of the row; the summary on the left gives way first. */}
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+          {request.intention && (
+            <span
+              // Held on white rather than a wash of its own colour, which
+              // all but vanishes once the card behind it is tinted too.
+              // Capped and truncated, so a long name in some languages
+              // cannot push the button off the card.
+              className="max-w-36 truncate rounded-full px-2 py-0.5 text-xs font-medium"
+              style={{
+                background: 'var(--card-chip)',
+                color: intentionTextColor(request.intention.color),
+              }}
+            >
+              {intentionText(request.intention).label}
+            </span>
+          )}
 
           {/* sample.md 5 and 7: joined hands bottom right, no emoji. Its own
               tap — it offers the short prayer and must not change the
@@ -589,7 +594,7 @@ function PrayerRequestItem({
                 })
               }}
               className={cn(
-                'ml-auto flex h-9 min-w-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-full border transition-colors',
+                'flex h-9 min-w-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-full border transition-colors',
                 myCount > 0
                   ? 'border-transparent bg-white pl-2.5 pr-3 text-[#a9683f] shadow-sm'
                   : 'border-white/60 bg-[color:var(--card-chip)] text-[#a9683f] hover:bg-white',
@@ -629,11 +634,12 @@ function PrayerRequestItem({
                 e.stopPropagation()
                 onDelete(request)
               }}
-              className="ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-[color:var(--card-chip)] text-[color:var(--card-muted)] transition-colors hover:bg-white hover:text-destructive"
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-[color:var(--card-chip)] text-[color:var(--card-muted)] transition-colors hover:bg-white hover:text-destructive"
             >
               <Trash2 className="size-4" />
             </span>
           )}
+          </span>
         </div>
       </Card>
     </li>
