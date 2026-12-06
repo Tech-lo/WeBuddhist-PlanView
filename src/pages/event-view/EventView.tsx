@@ -492,6 +492,19 @@ const EventView = () => {
    * the player's own unmute button is the way to sound there.
    */
   const [soundRefused, setSoundRefused] = useState(false)
+  const joinTracked = useRef(false)
+  const scrollTried = useRef(false)
+  const joinedByScroll = useRef(false)
+  /** A refusal after a scroll is no verdict on a real tap: step back to
+   * waiting for one. Only a refusal after a press ends the asking. */
+  const handleSoundRefused = () => {
+    if (joinedByScroll.current) {
+      joinedByScroll.current = false
+      setJoined(false)
+      return
+    }
+    setSoundRefused(true)
+  }
 
   const { hasIdentity } = useAuth()
   const queryClient = useQueryClient()
@@ -517,6 +530,34 @@ const EventView = () => {
       mantra?.mantra?.trim() ||
       fallbackMantra(i18n.language)
     )
+  }
+  /**
+   * Phone only: the request bar and Share slide away under the language bar
+   * as the prayers scroll up, and come back on the way down. Scroll events
+   * do not bubble, so the pane listens in the capture phase and reads
+   * whichever list inside it is scrolling. Changes are ignored while the bar
+   * is still moving, since resizing the list can itself nudge its scroll.
+   */
+  const [barHidden, setBarHidden] = useState(false)
+  const lastScrollTop = useRef(0)
+  const barLockedUntil = useRef(0)
+  const handlePaneScroll = (event: React.UIEvent<HTMLElement>) => {
+    const top = (event.target as HTMLElement).scrollTop
+    if (Date.now() < barLockedUntil.current) {
+      lastScrollTop.current = top
+      return
+    }
+    const delta = top - lastScrollTop.current
+    let next = barHidden
+    if (top <= 0) next = false
+    else if (delta > 8) next = true
+    else if (delta < -8) next = false
+    else return
+    lastScrollTop.current = top
+    if (next !== barHidden) {
+      barLockedUntil.current = Date.now() + 350
+      setBarHidden(next)
+    }
   }
   const [identityOpen, setIdentityOpen] = useState(false)
   const afterIdentity = useRef<(() => void) | null>(null)
@@ -583,10 +624,24 @@ const EventView = () => {
     if (joined || !data?.youtube?.length) return
     const join = () => {
       setJoined(true)
-      track('event_join', { wb_event_id: data.id })
+      if (!joinTracked.current) {
+        joinTracked.current = true
+        track('event_join', { wb_event_id: data.id })
+      }
     }
     const onPress = (event: Event) => {
       if (isUserActivation(event)) join()
+    }
+    // Scrolling the prayers also tries to turn the sound on. Browsers that do
+    // not count a scroll as a press will stop the video for it; that is caught
+    // (see `handleSoundRefused`), the stream carries on muted, and the next
+    // real tap still gets its turn. Tried once, so a refusing browser is not
+    // asked again on every scroll.
+    const onScroll = () => {
+      if (scrollTried.current) return
+      scrollTried.current = true
+      joinedByScroll.current = true
+      join()
     }
     const onBlur = () => {
       setTimeout(() => {
@@ -596,10 +651,16 @@ const EventView = () => {
     // Not `once`: a press that does not count (a scroll's first touch) must
     // leave the listener for the tap that follows. Joining removes them all.
     const presses = ['pointerdown', 'pointerup', 'click', 'keydown'] as const
+    // Scroll events do not bubble, so they are caught on the way down.
+    const scrolls = ['scroll', 'wheel'] as const
     for (const type of presses) window.addEventListener(type, onPress, { capture: true })
+    for (const type of scrolls) {
+      window.addEventListener(type, onScroll, { capture: true, passive: true })
+    }
     window.addEventListener('blur', onBlur)
     return () => {
       for (const type of presses) window.removeEventListener(type, onPress, { capture: true })
+      for (const type of scrolls) window.removeEventListener(type, onScroll, { capture: true })
       window.removeEventListener('blur', onBlur)
     }
   }, [joined, data])
@@ -646,17 +707,14 @@ const EventView = () => {
   const detailsBody = data ? (
     <>
     <div className="flex flex-col gap-3">
-      {/* The viewer's avatar sits with the title on a phone;
-          from `lg` up it is in the shell's top right. */}
-      <div className="flex items-start justify-between gap-3">
-        <h1
-          lang={metaLang}
-          className={`min-w-0 text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
-        >
-          {meta?.name}
-        </h1>
-        <UserMenu className="static shrink-0 lg:hidden" />
-      </div>
+      {/* The viewer's avatar is in the request drawer on a phone; from `lg`
+          up it is in the shell's top right. */}
+      <h1
+        lang={metaLang}
+        className={`min-w-0 text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
+      >
+        {meta?.name}
+      </h1>
 
       {meta?.description && (
         <EventDescription
@@ -838,7 +896,7 @@ const EventView = () => {
                     pageLanguage={language}
                     onLanguageChange={handleVideoLanguageChange}
                     soundOn={joined && !soundRefused}
-                    onSoundRefused={() => setSoundRefused(true)}
+                    onSoundRefused={handleSoundRefused}
                     share={shareController}
                     detailsOpen={detailsOpen}
                     onDetails={() => setDetailsOpen((open) => !open)}
@@ -865,16 +923,27 @@ const EventView = () => {
 
               {/* On a phone, under the player: the way into the request
                   drawer, and Share. */}
-              <RequestBar
-                onOpen={() => setComposerOpen(true)}
-                onShare={shareController.share}
-                shared={shareController.copied}
-                className="max-lg:order-2 lg:hidden"
-              />
+              <div
+                aria-hidden={barHidden || undefined}
+                inert={barHidden || undefined}
+                className={cn(
+                  'grid shrink-0 transition-[grid-template-rows,opacity] duration-300 ease-out max-lg:order-2 lg:hidden',
+                  barHidden ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+                )}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <RequestBar
+                    onOpen={() => setComposerOpen(true)}
+                    onShare={shareController.share}
+                    shared={shareController.copied}
+                  />
+                </div>
+              </div>
 
               {/* Prayer or paritta requests, whichever the space's tradition
                   asks for. On a phone, the "Paritta requests" tab's pane. */}
               <aside
+                onScrollCapture={handlePaneScroll}
                 className={cn(
                   // A column of its own height on a wide screen, capped to
                   // the screen: the requests take what is left after the

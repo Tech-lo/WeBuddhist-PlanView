@@ -278,8 +278,11 @@ export function IdentityDialog({
         // missed, so touching the phone field still closed the dialog).
         onInteractOutside={(event) => {
           const target = event.target as Element | null
+          // Radix names the event 'dismissableLayer.pointerDownOutside', so the
+          // comparison has to ignore case or a backdrop tap never matched.
           const onBackdrop =
-            event.type.includes('pointerdown') && !!target?.closest?.('[data-slot="dialog-overlay"]')
+            event.type.toLowerCase().includes('pointerdown') &&
+            !!target?.closest?.('[data-slot="dialog-overlay"]')
           if (!onBackdrop) event.preventDefault()
         }}
       >

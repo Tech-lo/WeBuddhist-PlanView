@@ -5,7 +5,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2, Trash2 } from 'lucide-react'
+import { Check, CheckCircle2, Trash2, UserRound } from 'lucide-react'
+import UserMenu from './UserMenu'
 import { AnjaliIcon } from './AnjaliIcon'
 import { IntentionIcon } from './IntentionIcon'
 import api from '@/lib/api'
@@ -644,16 +645,19 @@ function Composer({
   onRequireIdentity,
   onPosted,
   autoFocus = false,
+  inCard = false,
 }: {
   eventId: string
   onRequireIdentity: (then: () => void) => void
   onPosted: (request: PrayerRequest) => void
   /** Open with the caret in the box, as in the phone's drawer. */
   autoFocus?: boolean
+  /** Draw the box as a prayer card with the writer's avatar (the drawer). */
+  inCard?: boolean
 }) {
   const t = useWordedT()
   const intentionText = useIntentionText()
-  const { hasIdentity, guest } = useAuth()
+  const { hasIdentity, guest, displayName } = useAuth()
   const [body, setBody] = useState('')
 
   // Deliberately not focused on arrival: the box opens into its larger form
@@ -889,6 +893,57 @@ function Composer({
         </div>
       )}
 
+      {inCard ? (
+        /* The phone's drawer: the box is drawn as a prayer card — the
+           writer's avatar and name on top (the avatar opens their menu, or
+           the sign-in dialog when there is no identity yet), the words under
+           them, the count and Post in the foot — in the chosen intention's
+           own wash and edge. */
+        <div className="px-3 py-3">
+          <div
+            className="flex flex-col gap-2 rounded-2xl border p-4"
+            style={{
+              background: intentionTintGradientFromCatalog(chosen, chosenColor),
+              borderColor: intentionBorderFromCatalog(chosen, chosenColor),
+            }}
+          >
+            <div className="flex items-center gap-2">
+              {hasIdentity && displayName ? (
+                <UserMenu className="static shrink-0" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onRequireIdentity(() => {})}
+                  aria-label={t('identity.title')}
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#6b6560] text-white shadow-md"
+                >
+                  <UserRound className="size-5" aria-hidden="true" />
+                </button>
+              )}
+              <p className="min-w-0 flex-1 truncate text-sm font-medium text-[#3D3D3A]">
+                {hasIdentity && displayName ? displayName : t('prayerRequests.anonymous')}
+              </p>
+            </div>
+            <textarea
+              value={body}
+              autoFocus={autoFocus}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={BODY_MAX_LENGTH}
+              placeholder={t('prayerRequests.composerPlaceholder')}
+              aria-label={t('prayerRequests.composerPlaceholder')}
+              className="block h-24 w-full resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-[#3D3D3A] placeholder:text-[#4a443f] outline-none"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <span className="text-xs text-muted-foreground">
+                {body.length}/{BODY_MAX_LENGTH}
+              </span>
+              <Button type="submit" size="sm" disabled={!trimmed || mutation.isPending}>
+                {mutation.isPending ? t('common.loading') : t('prayerRequests.submit')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="relative px-3 py-3">
         <textarea
           value={body}
@@ -928,6 +983,7 @@ function Composer({
           </div>
         )}
       </div>
+      )}
 
       {mutation.isError && (
         <p className="text-xs text-destructive">{errorMessage(mutation.error, t)}</p>
@@ -1215,6 +1271,7 @@ export function PrayerRequests({
       >
         <Composer
           autoFocus
+          inCard
           eventId={eventId}
           onRequireIdentity={requireIdentity}
           onPosted={() => {
