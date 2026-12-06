@@ -154,13 +154,18 @@ export function intentionTintFromCatalog(
  * The resting card's background as a gradient: the intention's own tint at
  * one corner, fading to a paler shade of the same colour at the other, so the
  * card keeps its colour as the base rather than turning into another one.
+ *
+ * The deep (bottom-left) corner is held a step paler than the tint itself,
+ * so the card's colour is softer where it is strongest; the pale corner is
+ * still worked out from the tint, so only the deep end moved.
  */
 export function intentionTintGradientFromCatalog(
   slug: string | null | undefined,
   color: string | null | undefined,
 ): string {
   const base = intentionTintFromCatalog(slug, color)
-  return `linear-gradient(45deg, ${base} 0%, color-mix(in srgb, ${base} 25%, white) 100%)`
+  const corner = lightenColor(base, 0.2)
+  return `linear-gradient(45deg, ${corner} 0%, color-mix(in srgb, ${base} 25%, white) 100%)`
 }
 
 /** The border to match `intentionTintFromCatalog`. */
