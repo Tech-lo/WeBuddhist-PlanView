@@ -7,6 +7,7 @@ import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
 import { Check, CheckCircle2, Trash2 } from 'lucide-react'
 import { AnjaliIcon } from './AnjaliIcon'
+import { IntentionIcon } from './IntentionIcon'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
@@ -34,6 +35,7 @@ import type {
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
+import { usePrayBatch } from './use-pray-batch'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { showFallingFlowers } from './falling-flowers'
 import { useWordedT, type WordedT } from './request-wording'
@@ -148,16 +150,6 @@ function deleteErrorMessage(error: unknown, t: WordedT): string {
     if (error.response?.status === 401) return t('prayerRequests.errors.signedOut')
   }
   return t('prayerRequests.errors.deleteFailed')
-}
-
-/** Whether a `#rgb` / `#rrggbb` colour is white or close enough to it to
- * disappear against a white background. */
-function isNearWhite(color: string | null | undefined): boolean {
-  const hex = (color ?? '').trim().replace(/^#/, '')
-  const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex
-  if (!/^[0-9a-f]{6}$/i.test(full)) return false
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16))
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.93
 }
 
 function initials(name: string | null | undefined): string {
@@ -390,7 +382,6 @@ function PrayerRequestItem({
   request,
   onPray,
   onDelete,
-  praying,
   selected,
   onToggleSelected,
   selectable,
@@ -400,7 +391,6 @@ function PrayerRequestItem({
   onPray: (request: PrayerRequest, origin: Origin) => void
   /** Asks to delete one of the viewer's own requests; the list confirms first. */
   onDelete: (request: PrayerRequest) => void
-  praying: boolean
   selected: boolean
   onToggleSelected: (request: PrayerRequest) => void
   /** The event has a chant collection, so requests can be ticked for one. */
@@ -564,9 +554,11 @@ function PrayerRequestItem({
             )}
           </span>
 
-          {/* sample.md 5 and 7: joined hands bottom right, icon only, no
-              emoji. Its own tap — it offers the short prayer and must not
-              change the selection. */}
+          {/* sample.md 5 and 7: joined hands bottom right, no emoji. Its own
+              tap — it offers the short prayer and must not change the
+              selection. Every tap counts, however fast: the count beside the
+              hands is the viewer's own and moves on the tap itself, while
+              the taps go to the server in batches. */}
           {!request.is_completed && !request.is_mine && (
             <span
               role="button"
@@ -576,10 +568,8 @@ function PrayerRequestItem({
                   ? t('prayerRequests.prayedTimes', { count: myCount })
                   : t('prayerRequests.pray')
               }
-              aria-disabled={praying}
               onClick={(e) => {
                 stopToggle(e)
-                if (praying) return
                 const box = e.currentTarget.getBoundingClientRect()
                 onPray(request, {
                   x: box.left + box.width / 2,
@@ -590,7 +580,6 @@ function PrayerRequestItem({
                 if (e.key !== 'Enter' && e.key !== ' ') return
                 e.preventDefault()
                 e.stopPropagation()
-                if (praying) return
                 const box = e.currentTarget.getBoundingClientRect()
                 onPray(request, {
                   x: box.left + box.width / 2,
@@ -598,13 +587,23 @@ function PrayerRequestItem({
                 })
               }}
               className={cn(
-                'ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors',
+                'ml-auto flex h-9 min-w-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-full border transition-colors',
                 myCount > 0
-                  ? 'border-transparent bg-white text-[#a9683f] shadow-sm'
+                  ? 'border-transparent bg-white pl-2.5 pr-3 text-[#a9683f] shadow-sm'
                   : 'border-white/60 bg-[color:var(--card-chip)] text-[#a9683f] hover:bg-white',
               )}
             >
               <AnjaliIcon className="size-[18px]" />
+              {myCount > 0 && (
+                // Keyed on the count, so each tap remounts it and it pops.
+                <span
+                  key={myCount}
+                  aria-hidden
+                  className="text-sm font-semibold tabular-nums animate-in zoom-in-75 duration-200 motion-reduce:animate-none"
+                >
+                  {myCount}
+                </span>
+              )}
             </span>
           )}
 
@@ -790,21 +789,25 @@ function Composer({
           </legend>
           {/* Six to a row, so the six intentions of the spec all sit on one
               line and nobody has to scroll to find the one they came for.
-              Fixed columns rather than wrapping: equal widths keep the discs
+              Fixed columns rather than wrapping: equal widths keep the cards
               on a grid, and a seventh intention starts a second row of six. */}
           <div
             role="radiogroup"
             aria-label={t('prayerRequests.chooseIntention')}
-            // No gap between the columns, and reaching a little into the
-            // form's own padding: all the width there is goes to the names,
-            // which is what keeps each of them on one line. The discs are
-            // centred in their column, so losing the gap does not crowd
-            // them — it is only the labels that were running out of room.
-            className="-mx-1 grid grid-cols-6 gap-y-3"
+            // Reaching a little into the form's own padding, to line up with
+            // the box below, and only a hairline between the cards: all the
+            // width there is goes to the names, which is what keeps each of
+            // them on one line.
+            className="@container -mx-1 grid grid-cols-6 gap-1"
           >
             {intentionOptions.map((option) => {
               const on = chosen === option.slug
               const { label, description } = intentionText(option)
+              // The intention's own catalog colour, for the icon, the chosen
+              // card's edge and its tick. Deceased is white or near it in the
+              // catalog, which is no colour at all on a white card, so that
+              // one takes the body ink instead.
+              const accent = intentionTextColor(option.color)
               return (
                 <button
                   key={option.slug}
@@ -813,46 +816,62 @@ function Composer({
                   aria-checked={on}
                   title={description || label}
                   onClick={() => setIntention(option.slug)}
-                  className="flex w-full min-w-0 flex-col items-center gap-1"
+                  className={cn(
+                    'relative flex w-full min-w-0 flex-col items-center gap-1 rounded-xl border px-0 py-2 transition-colors sm:py-2.5',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#222222]',
+                    on ? '' : 'border-[#e8e6e3] bg-white hover:bg-[#fbfbfb]',
+                  )}
+                  style={
+                    on
+                      ? {
+                          // A light wash of the intention's colour, and an
+                          // edge in it drawn twice as thick with an inset
+                          // shadow — a wider border would shift the card.
+                          backgroundColor: `color-mix(in srgb, ${accent} 14%, white)`,
+                          borderColor: accent,
+                          boxShadow: `inset 0 0 0 1px ${accent}`,
+                        }
+                      : undefined
+                  }
                 >
-                  <span
-                    // A border in a darker shade of the disc's own colour,
-                    // so a pale intention still reads as a disc on white.
-                    className={cn(
-                      'size-8 shrink-0 rounded-full border-2 ring-2 ring-offset-2 transition sm:size-9',
-                      on ? 'ring-[#222222]' : 'ring-transparent',
-                    )}
-                    style={{
-                      backgroundColor: option.color,
-                      // Only a white disc needs an edge, or it vanishes on
-                      // the white form; a coloured one is its own edge.
-                      borderColor: isNearWhite(option.color) ? '#d4d4d4' : 'transparent',
-                    }}
-                  />
+                  {on && (
+                    <span
+                      aria-hidden
+                      // Astride the corner, as in the mock. It reaches no
+                      // further than the gap, so it never lands on the next
+                      // card.
+                      className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-white"
+                      style={{ backgroundColor: accent }}
+                    >
+                      <Check className="size-2.5" strokeWidth={3.5} />
+                    </span>
+                  )}
+                  <span style={{ color: accent }}>
+                    <IntentionIcon intention={option} className="size-5 sm:size-6" />
+                  </span>
                   <span
                     // The name as the catalog and the translation table
-                    // write it ("Metta", "Deceased"), not lowercased: these
-                    // are the names of the six, and a run of small grey
-                    // lower-case words under the discs is hard to read at a
-                    // glance. Body ink rather than faded grey for the same
-                    // reason — the ring on the disc and the weight here are
-                    // what mark the chosen one.
+                    // write it ("Metta", "Deceased"), not lowercased, in
+                    // body ink rather than faded grey: these are the names
+                    // of the six and need to read at a glance. One weight
+                    // for both states — the card's wash, edge and tick mark
+                    // the chosen one, and a heavier name would be wider.
                     //
                     // Sized so one name is one line. The longest of the six
-                    // is "Protection": in Geist at 600 (the chosen one's
-                    // weight) it measures 49.2px at 10px with
-                    // `tracking-tight` and 54.2px at 11px, against columns
-                    // of 50.7px on a 360px phone and 56px in the 360px
-                    // column `lg` lays out. So 10px up to `lg` and 11px
-                    // from there, each with about 3% to spare. Two words
-                    // ("Safe birth") still take two lines, which is right;
-                    // it was one word broken in half that read as a bug.
-                    className={cn(
-                      'w-full text-center text-[10px] leading-tight tracking-tight break-words lg:text-[11px]',
-                      on
-                        ? 'font-semibold text-[#222222]'
-                        : 'font-medium text-[#3D3D3A]',
-                    )}
+                    // is "Protection": 46.3px in Geist at weight 500, 10px,
+                    // `tracking-tight`, and 41.7px at 9px. Inside a card
+                    // that is (row width - 20px of gaps) / 6 - 2px of
+                    // border, so 10px needs a row of about 318px with 3% to
+                    // spare, and 9px needs about 290px. The row is its own
+                    // container (`@container` above), so the size follows
+                    // the row's real width rather than the screen's. Two
+                    // words ("Safe birth") still take two lines, which is
+                    // right; it was one word broken in half that read as a
+                    // bug. The one exception is Mongolian, whose "Хамгаалал"
+                    // is 51.8px at 10px and 46.7px at 9px: it breaks in a
+                    // row under about 312px, and again between 318px and
+                    // about 342px, where the size has stepped back up to 10px.
+                    className="w-full text-center text-[9px] leading-tight font-medium tracking-tight wrap-break-word text-[#3D3D3A] @[318px]:text-[10px]"
                   >
                     {label}
                   </span>
@@ -990,8 +1009,11 @@ export function PrayerRequests({
         : old,
     )
 
-  const pray = useMutation({
-    mutationFn: async (messageId: string) => {
+  // Each tap counts on the card at once; the taps go to the server in
+  // batches once the viewer pauses (see usePrayBatch).
+  const prayBatch = usePrayBatch({
+    viewer,
+    send: async (messageId, count) => {
       // A guest's name travels with the prayer so the request's sender can
       // see who is praying. Read at send time, as the composer does: an
       // identity chosen in the dialog just now is not in this render yet.
@@ -1000,33 +1022,36 @@ export function PrayerRequests({
         `/api/v1/events/${eventId}/prayer-requests/prayers`,
         {
           message_ids: [messageId],
-          count: 1,
+          count,
           ...(guestName ? { display_name: guestName } : {}),
         },
       )
-      return data
-    },
-    onMutate: () => setPrayError(undefined),
-    onSuccess: (result) => {
+      // One event a call, no longer one a tap: `count` is how many it carried.
       track('prayer_bless', {
         wb_event_id: eventId,
         signed_in: !!auth.currentUser,
         surface: 'requests_list',
+        count,
       })
-      const states = new Map(result.prayers.map((p) => [p.message_id, p]))
-      updateRequests((request) => {
-        const state = states.get(request.id)
-        return state
-          ? {
-              ...request,
-              prayer_count: state.prayer_count,
-              total_prayer_count: state.total_prayer_count,
-              my_prayer_count: state.my_prayer_count,
-            }
-          : request
-      })
+      const state = data.prayers.find((p) => p.message_id === messageId)
+      if (state) {
+        updateRequests((request) =>
+          request.id === messageId
+            ? {
+                ...request,
+                prayer_count: state.prayer_count,
+                total_prayer_count: state.total_prayer_count,
+                my_prayer_count: state.my_prayer_count,
+              }
+            : request,
+        )
+        // The faces under the card can be fetched off the first tap, before
+        // the server has this prayer; fetch them again now that it does.
+        queryClient.invalidateQueries({ queryKey: ['prayingPeople', eventId, messageId] })
+      }
+      return state
     },
-    onError: (e, messageId) => {
+    onFailed: (e, messageId) => {
       setPrayError(errorMessage(e, t))
       if (isAxiosError(e) && e.response?.data?.detail === 'PRAYER_REQUEST_COMPLETED') {
         updateRequests((request) =>
@@ -1105,15 +1130,16 @@ export function PrayerRequests({
     fallbackMantra(i18n.language)
 
   const handlePray = (request: PrayerRequest, origin: Origin) => {
-    const send = () => {
+    const tap = () => {
+      setPrayError(undefined)
       // Floats on every tap, before the server answers, like a tapped heart,
       // and the flowers come down as it goes up.
       showFloatingMantra({ origin, text: mantraText, accent: request.intention?.color })
       showFallingFlowers(request.intention?.color)
-      pray.mutate(request.id)
+      prayBatch.add(request.id)
     }
-    if (!hasIdentity) requireIdentity(send)
-    else send()
+    if (!hasIdentity) requireIdentity(tap)
+    else tap()
   }
 
   const handlePosted = () => {
@@ -1208,10 +1234,9 @@ export function PrayerRequests({
               <PrayerRequestItem
                 key={request.id}
                 eventId={eventId}
-                request={request}
+                request={prayBatch.withTally(request)}
                 onPray={handlePray}
                 onDelete={setPendingDelete}
-                praying={pray.isPending && pray.variables === request.id}
                 selected={selectable && selectedIds.has(request.id)}
                 onToggleSelected={onToggleSelected}
                 selectable={selectable}

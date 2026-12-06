@@ -109,6 +109,7 @@
     "downloadApp": "ऐप डाउनलोड करें",
     "videoFallback": "वीडियो {{index}}",
     "share": "साझा करें",
+    "detail": "विवरण",
     "linkCopied": "लिंक कॉपी हो गया",
     "copyLinkHint": "साझा करने के लिए यह लिंक कॉपी करें",
     "tabs": {

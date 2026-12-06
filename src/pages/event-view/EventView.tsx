@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, Clock, Download, ExternalLink, Loader2, MapPin, Play, Users } from 'lucide-react'
+import { Calendar, Check, CircleAlert, Clock, Download, ExternalLink, Loader2, MapPin, Play, Share2, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
@@ -28,6 +28,7 @@ import { SHOW_GET_APP, eventOpenUrl } from '@/lib/app-store'
 import { ENABLE_REQUEST_CHANT } from '@/lib/feature-flags'
 import UserMenu from './UserMenu'
 import EventShareButton from './EventShareButton'
+import { useEventShare, type EventShare } from './use-event-share'
 import ChantSheet from './ChantSheet'
 import type {
   PrayerRequest,
@@ -186,8 +187,9 @@ function labelledVideos(videos: EventYoutube[]) {
 }
 
 /**
- * The live player and the bar under it (the globe menu, "🌐 English ▾", and
- * "Download app").
+ * The live player and the bar under it: the globe menu ("🌐 English ▾") on
+ * the left, "Download app" in the middle and, on a phone, "Detail" on the
+ * right.
  *
  * On a phone the two are pinned to the top of the shell with the tabs under
  * them, so the ceremony keeps playing while the requests scroll below.
@@ -201,9 +203,17 @@ function LiveVideo({
   soundOn,
   onSoundRefused,
   fallback,
+  onDetails,
+  detailsOpen,
+  share,
 }: {
+  /** The wide screen's Share button, beside "Download app". */
+  share: EventShare
   eventId: string
   videos: EventYoutube[]
+  /** "Detail": open the event's details, or go back to the requests. */
+  onDetails: () => void
+  detailsOpen: boolean
   /** Shown in place of the player while no language has a stream. */
   fallback?: ReactNode
   selectedLanguage: string | undefined
@@ -293,17 +303,17 @@ function LiveVideo({
       )}
 
       {/* The design's bar under the player: the language menu on the left,
-          "Download app" on the right. On a phone it is a white strip
-          across the screen; from `lg` up, a plain row under the rounded
-          player. */}
-      <div className="flex h-12 items-center gap-3 border-b border-[#ECECEC] bg-white px-4 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0">
+          "Download app" in the middle and, on a phone, "Detail" on the
+          right. On a phone it is a white strip across the screen; from `lg`
+          up, a plain row under the rounded player with "Download app" at
+          its right, where the details are already on screen. */}
+      <div className="flex h-12 items-center gap-2 border-b border-[#ECECEC] bg-white px-3 lg:h-auto lg:gap-3 lg:border-0 lg:bg-transparent lg:px-0">
         <StreamMenu
           items={menuItems}
           value={language}
           onPick={pickStream}
         />
-        <div className="ml-auto flex shrink-0 items-center gap-3">
-          <span aria-hidden="true" className="h-6 w-px bg-[#ECECEC]" />
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 lg:justify-end">
           {/* This event's app link: it opens the app on this event when it
               is installed and sends the visitor to their store when it is
               not. A new tab, so the ceremony keeps playing here. */}
@@ -312,16 +322,38 @@ function LiveVideo({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track('download_app_click', { wb_event_id: eventId })}
-            className="flex h-9 items-center gap-2 text-[15px] text-[#222222] transition-colors hover:text-[#6b6560]"
+            className="flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-[#a9683f] px-3.5 text-sm font-medium text-white transition-colors hover:bg-[#95592f] active:translate-y-px"
           >
-            <Download className="size-5" aria-hidden="true" />
-            {t('eventView.downloadApp')}
+            <Download className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('eventView.downloadApp')}</span>
           </a>
-          {/* The viewer's avatar, on a phone: the player owns the top of the
-              screen there, so it rides this bar instead. From `lg` up it is
-              in the shell's top right corner. */}
-          <UserMenu className="static lg:hidden" />
+          {/* Wide screens only: a phone shares from its tab. */}
+          <button
+            type="button"
+            onClick={share.share}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#d9d4cf] bg-white px-3.5 text-sm font-medium text-[#222222] transition-colors hover:bg-[#f3f1ee] active:translate-y-px max-lg:hidden"
+          >
+            {share.copied ? (
+              <Check className="size-4" aria-hidden="true" />
+            ) : (
+              <Share2 className="size-4" aria-hidden="true" />
+            )}
+            {share.copied ? t('eventView.linkCopied') : t('eventView.share')}
+          </button>
         </div>
+        <button
+          type="button"
+          onClick={onDetails}
+          aria-pressed={detailsOpen}
+          style={detailsOpen ? { color: '#87152b' } : undefined}
+          className={cn(
+            'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-1 text-sm transition-colors lg:hidden',
+            detailsOpen ? 'font-semibold' : 'text-[#222222] hover:text-[#6b6560]',
+          )}
+        >
+          <CircleAlert className="size-5" strokeWidth={1.5} aria-hidden="true" />
+          {t('eventView.detail')}
+        </button>
       </div>
     </div>
   )
@@ -608,6 +640,10 @@ const EventView = () => {
   const imageSrc = getImageUrl(data?.image, 'original')
   const links = byLanguage(data?.links, language)
 
+  // The phone's Share tab and the wide screen's floating button share
+  // through one controller.
+  const shareController = useEventShare(data?.id, meta?.name)
+
   const formatDate = (iso: string) => format(parseISO(iso), 'PPP', { locale: dateLocale })
   const dateRange = data
     ? data.is_one_day
@@ -655,7 +691,16 @@ const EventView = () => {
               kept there as the content scrolls. On a phone the player owns
               the top of the screen, so the avatar rides the bar under it
               (see LiveVideo). */}
-          {data && <UserMenu className="z-30 max-lg:hidden" />}
+          {data && (
+            <UserMenu
+              className={cn(
+                'z-30 max-lg:hidden',
+                // A paritta space has the banner over its requests, which
+                // carries the avatar instead.
+                wordingForTradition(data.group_tradition?.code) === 'paritta' && 'hidden',
+              )}
+            />
+          )}
           {/* From `lg` up, the one scrolling region: `min-h-0` so it yields
               to the bar below instead of pushing it off the shell. `pt-10`
               stands in for the header, which draws nothing: as a row of the
@@ -712,6 +757,9 @@ const EventView = () => {
                     onLanguageChange={handleVideoLanguageChange}
                     soundOn={joined && !soundRefused}
                     onSoundRefused={() => setSoundRefused(true)}
+                    share={shareController}
+                    detailsOpen={tab === 'details'}
+                    onDetails={() => goToTab(tab === 'details' ? 'paritta' : 'details')}
                     fallback={
                       imageSrc ? (
                         <div className="w-full h-48 md:h-72 overflow-hidden lg:rounded-lg">
@@ -736,12 +784,17 @@ const EventView = () => {
                   )}
                 >
                   <div className="flex flex-col gap-3">
-                    <h1
-                      lang={metaLang}
-                      className={`text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
-                    >
-                      {meta?.name}
-                    </h1>
+                    {/* The viewer's avatar sits with the title on a phone;
+                        from `lg` up it is in the shell's top right. */}
+                    <div className="flex items-start justify-between gap-3">
+                      <h1
+                        lang={metaLang}
+                        className={`min-w-0 text-2xl font-semibold text-[#3D3D3A] ${fontClass}`}
+                      >
+                        {meta?.name}
+                      </h1>
+                      <UserMenu className="static shrink-0 lg:hidden" />
+                    </div>
 
                     {meta?.description && (
                       <EventDescription
@@ -825,6 +878,8 @@ const EventView = () => {
               <EventTabs
                 tab={tab}
                 onTabChange={goToTab}
+                onShare={shareController.share}
+                shared={shareController.copied}
                 className="max-lg:order-2 lg:hidden"
               />
 
@@ -872,6 +927,9 @@ const EventView = () => {
                     Not on a phone, where the pinned player is the top of
                     the screen and the requests start right under the tabs. */}
                 {wordingForTradition(data.group_tradition?.code) === 'paritta' && (
+                  <div className="relative shrink-0 max-lg:hidden">
+                  {/* The viewer's avatar, over the banner's top right. */}
+                  <UserMenu />
                   <img
                     src={parittaOffering}
                     alt=""
@@ -881,8 +939,9 @@ const EventView = () => {
                     // the image loads. The same frame as the live video
                     // beside it — same corner radius, same hairline border —
                     // so the two read as a matched pair.
-                    className="block aspect-[5/2] w-full shrink-0 rounded-xl border border-[#ECECEC] bg-[#fcf0db] object-cover max-lg:hidden"
+                    className="block aspect-[5/2] w-full shrink-0 rounded-xl border border-[#ECECEC] bg-[#fcf0db] object-cover"
                   />
+                  </div>
                 )}
 
                 <PrayerRequests
@@ -966,7 +1025,7 @@ const EventView = () => {
                 </div>
               )}
 
-              <EventShareButton eventId={data.id} title={meta?.name} />
+              <EventShareButton share={shareController} />
             </div>
           )}
 

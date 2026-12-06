@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CalendarDays, Smartphone } from 'lucide-react'
+import { Check, Share2, Smartphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SHOW_GET_APP } from '@/lib/app-store'
 import { AnjaliIcon } from './AnjaliIcon'
@@ -20,8 +20,12 @@ const ICON_STROKE = 1.5
 /**
  * The tabs under the pinned live player: the requests (worded by the space's
  * tradition, "Paritta requests" or "Prayer requests", under the añjali the
- * app draws for them) and the event's details (a calendar), plus the way
- * into the app (a phone) when that is switched on.
+ * app draws for them) and Share, plus the way into the app (a phone) when
+ * that is switched on.
+ *
+ * Share is not a pane: it shares the page and stays put, so the tab you are
+ * on keeps its mark. The event's details are opened from the bar under the
+ * player instead (see LiveVideo).
  *
  * The player stays where it is above them, so switching tabs never stops
  * the ceremony: only what is under the tabs changes.
@@ -32,25 +36,35 @@ const ICON_STROKE = 1.5
 function EventTabs({
   tab,
   onTabChange,
+  onShare,
+  shared,
   className,
 }: {
   tab: EventTab
   onTabChange: (tab: EventTab) => void
+  /** Share the page. */
+  onShare: () => void
+  /** The link was just copied, so the tab says so for a moment. */
+  shared: boolean
   className?: string
 }) {
   const { t } = useTranslation()
   const wordedT = useWordedT()
 
-  const tabs: { id: EventTab; label: string; icon: ReactNode }[] = [
+  const tabs: { id: EventTab | 'share'; label: string; icon: ReactNode }[] = [
     {
       id: 'paritta',
       label: wordedT('prayerRequests.title'),
       icon: <AnjaliIcon className={ICON} />,
     },
     {
-      id: 'details',
-      label: t('eventView.tabs.details'),
-      icon: <CalendarDays className={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+      id: 'share',
+      label: shared ? t('eventView.linkCopied') : t('eventView.share'),
+      icon: shared ? (
+        <Check className={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
+      ) : (
+        <Share2 className={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
+      ),
     },
     ...(SHOW_GET_APP
       ? [
@@ -70,14 +84,14 @@ function EventTabs({
       className={cn('flex shrink-0 border-b border-[#e8e2d9] bg-[#fefcfa]', className)}
     >
       {tabs.map(({ id, label, icon }) => {
-        const on = id === tab
+        const on = id !== 'share' && id === tab
         return (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={on}
-            onClick={() => onTabChange(id)}
+            onClick={() => (id === 'share' ? onShare() : onTabChange(id))}
             style={on ? { color: ACTIVE } : undefined}
             className={cn(
               // A tall line box: Tibetan stacks vowels and subjoined letters

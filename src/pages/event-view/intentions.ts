@@ -322,6 +322,22 @@ for (const [slug, entry] of Object.entries(STRINGS)) {
   }
 }
 
+/**
+ * The keys an intention is known by, for looking it up in a table of the
+ * six: its slug, then its English label, each in the loose form above, with
+ * an older slug read as the one that replaced it ("love" as Metta). So the
+ * live catalog's "Blessing" and the spec's "Blessings" both come out as
+ * `blessing`.
+ */
+export function intentionMatchKeys(
+  intention: IntentionTextSource | null | undefined,
+): string[] {
+  return [intention?.slug, intention?.label]
+    .map(matchKey)
+    .filter(Boolean)
+    .map((key) => INTENTION_SLUG_ALIASES[key] ?? key)
+}
+
 function entryFor(intention: IntentionTextSource | null | undefined) {
   return (
     BY_MATCH_KEY.get(matchKey(intention?.slug)) ??

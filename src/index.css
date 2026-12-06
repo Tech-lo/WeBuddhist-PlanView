@@ -68,6 +68,31 @@ html.tibetan-font * {
    system regardless uses `os-dark:` instead. */
 @custom-variant os-dark (@media (prefers-color-scheme: dark));
 
+/* The event page's share button, nudging now and then (EventShareButton).
+   One cycle is 20s: a wiggle of about 0.8s at its start, still for the rest.
+   The button starts the cycle 8s after the page opens, so the first nudge
+   comes then and one follows every 20s. To change how often, change the
+   cycle length there and these percentages with it. */
+@keyframes share-wiggle {
+  0%,
+  4%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+  0.8% {
+    transform: rotate(-14deg) scale(1.1);
+  }
+  1.6% {
+    transform: rotate(12deg) scale(1.1);
+  }
+  2.4% {
+    transform: rotate(-8deg) scale(1.05);
+  }
+  3.2% {
+    transform: rotate(4deg) scale(1);
+  }
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
