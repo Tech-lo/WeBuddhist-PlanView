@@ -105,14 +105,14 @@
       "action": "Enter the event"
     },
     "videoLanguage": "Video language",
+    "streamLabel": "Stream:",
+    "expand": "Expand",
     "videoFallback": "Video {{index}}",
     "share": "Share",
     "linkCopied": "Link copied",
     "copyLinkHint": "Copy this link to share",
     "tabs": {
-      "requests": "Prayers",
-      "requests_paritta": "Paritta",
-      "live": "Live",
+      "details": "Event details",
       "inApp": "Get the app"
     },
     "inApp": {

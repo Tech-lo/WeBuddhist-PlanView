@@ -77,8 +77,9 @@ async function copyText(text: string): Promise<boolean> {
  * shell's foot cannot cover all three, which is how it ended up on top of
  * the nav.
  *
- * Palette as the WeBuddhist web app has it: Ink on white, a Rice Paper border
- * and the same tint on hover — no accent colour, the confirmation included.
+ * Colours follow the device's setting (`os-dark:`), inverted against it:
+ * white on Ink in light mode, Ink on white with a Rice Paper border in dark
+ * mode. No accent colour, the confirmation included.
  *
  * Positioned against the stack (`absolute`), not the frame (`fixed`): in an
  * oversized embed the shell follows the part of the frame on screen, and a
@@ -173,10 +174,13 @@ function EventShareButton({
         aria-label={t('eventView.share')}
         title={copied ? t('eventView.linkCopied') : t('eventView.share')}
         className={cn(
-          'flex h-14 w-14 items-center justify-center',
-          'rounded-full border border-[#f0e4d2] bg-white text-[#222222]',
+          'flex h-14 w-14 items-center justify-center rounded-full border',
           'shadow-[0_4px_16px_rgba(16,37,68,0.12)]',
-          'transition-colors hover:bg-[#fff4e3] active:translate-y-px',
+          'transition-colors active:translate-y-px',
+          // Set against the device's own setting: Ink with a white icon in
+          // light mode, white with an Ink icon in dark mode.
+          'border-[#222222] bg-[#222222] text-white hover:bg-[#3a3a3a]',
+          'os-dark:border-[#f0e4d2] os-dark:bg-white os-dark:text-[#222222] os-dark:hover:bg-[#fff4e3]',
         )}
       >
         {copied ? <Check className="h-7 w-7" /> : <Share2 className="h-7 w-7" />}

@@ -105,14 +105,14 @@
       "action": "कार्यक्रम में प्रवेश करें"
     },
     "videoLanguage": "वीडियो की भाषा",
+    "streamLabel": "स्ट्रीम:",
+    "expand": "बड़ा करें",
     "videoFallback": "वीडियो {{index}}",
     "share": "साझा करें",
     "linkCopied": "लिंक कॉपी हो गया",
     "copyLinkHint": "साझा करने के लिए यह लिंक कॉपी करें",
     "tabs": {
-      "requests": "प्रार्थना",
-      "requests_paritta": "परित्त",
-      "live": "लाइव",
+      "details": "कार्यक्रम विवरण",
       "inApp": "ऐप पाएँ"
     },
     "inApp": {

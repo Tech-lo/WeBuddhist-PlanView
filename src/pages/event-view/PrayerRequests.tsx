@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
 import { Check, CheckCircle2, Trash2 } from 'lucide-react'
-import { AnjaliIcon } from './EventBottomNav'
+import { AnjaliIcon } from './AnjaliIcon'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
@@ -20,8 +20,6 @@ import {
 } from '@/components/ui/atom/dialog'
 import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
-import { useLocale } from '@/i18n/use-locale'
-import { APP_LANGUAGES } from '@/i18n'
 import { useAuth } from '@/auth/AuthContext'
 import { loadGuestIdentity } from '@/auth/identity'
 import { auth } from '@/firebase'
@@ -36,7 +34,6 @@ import type {
   PrayResponse,
 } from '@/types/prayer-request'
 import IdentityDialog from './IdentityDialog'
-import LanguageMenu from './LanguageMenu'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { showFallingFlowers } from './falling-flowers'
 import { useWordedT, type WordedT } from './request-wording'
@@ -927,8 +924,8 @@ export function PrayerRequests({
   language: PrayerLanguage
   /**
    * Which requests are ticked for a chant. Owned by the event shell, not
-   * here: the "Chant for N" bar has to sit in the shell's flow above the
-   * bottom nav, so the shell is what needs the selection.
+   * here: the "Chant for N" bar has to sit in the shell's flow at its foot,
+   * so the shell is what needs the selection.
    */
   selectedIds: Set<string>
   /** The whole request, so the chant screen can list what is being chanted
@@ -947,7 +944,6 @@ export function PrayerRequests({
   const t = useWordedT()
   const queryClient = useQueryClient()
   const { user, guest, hasIdentity } = useAuth()
-  const { current: uiLanguage, setLocale } = useLocale()
   const [dialogOpen, setDialogOpen] = useState(false)
   const pendingAction = useRef<(() => void) | null>(null)
   const [prayError, setPrayError] = useState<string>()
@@ -1148,33 +1144,17 @@ export function PrayerRequests({
     // From `lg` up the shell gives this a column of a known height, so the
     // panel takes what is left in it rather than capping itself: whatever
     // follows it there — the chant bar — then keeps its place under it.
-    <section className="flex flex-col overflow-hidden rounded-lg border border-[#ECECEC] lg:min-h-0 lg:flex-1">
-      <header className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-3">
+    //
+    // On a phone it is the whole of its tab's pane, so it drops the card's
+    // frame and its title: the tab above already names it, and the stream
+    // menu above that is the page's language control.
+    <section className="flex flex-col overflow-hidden lg:min-h-0 lg:flex-1 lg:rounded-lg lg:border lg:border-[#ECECEC]">
+      <header className="flex items-center justify-between gap-2 border-b border-[#ECECEC] px-4 py-3 max-lg:hidden">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="truncate text-base font-medium text-[#3D3D3A]">
             {t('prayerRequests.title')}
           </h2>
         </div>
-
-        {/* This tab's own language control, on a phone only: the requests
-            are read here, so the language is changed here rather than on
-            whichever other tab the viewer last had open. From `lg` up both
-            panes are on screen at once and one page-wide control would do,
-            so this one stands down. Changing it switches the whole page,
-            the requests with it — they are served in the interface
-            language. */}
-        <LanguageMenu
-          className="-mr-2 min-w-0 border border-[#e8e6e3] lg:hidden"
-          label={t('languages.uiLanguage')}
-          items={APP_LANGUAGES.map(({ code, nativeName }) => ({
-            value: code,
-            language: code,
-            label: nativeName,
-          }))}
-          value={uiLanguage}
-          onPick={setLocale}
-          showValue
-        />
       </header>
 
       <Composer

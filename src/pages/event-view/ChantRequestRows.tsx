@@ -9,7 +9,7 @@ import {
   useIntentionText,
   type IntentionCardStyle,
 } from './intentions'
-import { AnjaliIcon } from './EventBottomNav'
+import { AnjaliIcon } from './AnjaliIcon'
 import { useWordedT } from './request-wording'
 import type { PrayerRequest } from '@/types/prayer-request'
 

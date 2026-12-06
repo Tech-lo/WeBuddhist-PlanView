@@ -105,14 +105,14 @@
       "action": "进入法会"
     },
     "videoLanguage": "视频语言",
+    "streamLabel": "直播：",
+    "expand": "全屏",
     "videoFallback": "视频 {{index}}",
     "share": "分享",
     "linkCopied": "链接已复制",
     "copyLinkHint": "复制此链接以分享",
     "tabs": {
-      "requests": "祈愿",
-      "requests_paritta": "护卫经",
-      "live": "直播",
+      "details": "法会详情",
       "inApp": "获取应用"
     },
     "inApp": {

@@ -3,17 +3,16 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, ChevronDown, Clock, ExternalLink, Globe, Loader2, MapPin, Play, Users } from 'lucide-react'
+import { Calendar, Clock, ExternalLink, Loader2, MapPin, Maximize, Play, Users, X } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/atom/popover'
 import { contentLanguageFontClass } from '@/components/ui/molecules/ContentLanguageSelect'
 import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import { track } from '@/lib/track'
 import EventLiveVideo from './EventLiveVideo'
+import StreamMenu, { type StreamMenuItem } from './StreamMenu'
 import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
-import { nativeLanguageName } from '@/i18n/language-names'
 import { APP_LANGUAGES, APP_LANGUAGE_CODES } from '@/i18n'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { useLocale } from '@/i18n/use-locale'
@@ -22,7 +21,7 @@ import type { EventDetail, EventMetadataItem, EventYoutube } from '@/types/event
 import type { PrayerLanguage } from '@/types/prayer-request'
 import PrayerRequests from './PrayerRequests'
 import SpacePosts from './SpacePosts'
-import EventBottomNav, { type EventTab } from './EventBottomNav'
+import EventTabs, { type EventTab } from './EventTabs'
 import InAppPane from './InAppPane'
 import parittaOffering from '@/assets/images/paritta-offering.webp'
 import { SHOW_GET_APP } from '@/lib/app-store'
@@ -136,7 +135,7 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
 function resolveVideoLanguage(
   languages: string[],
   selected: string | undefined,
-) {
+): string | undefined {
   if (selected && languages.includes(selected)) return selected
   return languages.includes('hi') ? 'hi' : languages[0]
 }
@@ -160,20 +159,31 @@ function labelledVideos(videos: EventYoutube[]) {
   })
 }
 
-/** The red blinking dot that marks a language with a live video. */
-function LiveDot() {
-  return (
-    <span className="relative flex size-2 shrink-0" role="img" aria-label="Live">
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-75" />
-      <span className="relative inline-flex size-2 rounded-full bg-red-500" />
-    </span>
-  )
+/** `requestFullscreen` and friends as Safari still names them. */
+type FullscreenTarget = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void
+}
+type FullscreenDocument = Document & {
+  webkitFullscreenElement?: Element | null
+  webkitExitFullscreen?: () => Promise<void> | void
 }
 
+const fullscreenElement = () => {
+  const doc = document as FullscreenDocument
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null
+}
+
+/**
+ * The live player and the bar under it ("Stream: English ▾" and Expand).
+ *
+ * On a phone the two are pinned to the top of the shell with the tabs under
+ * them, so the ceremony keeps playing while the requests scroll below.
+ */
 function LiveVideo({
   eventId,
   videos,
   selectedLanguage,
+  pageLanguage,
   onLanguageChange,
   soundOn,
   fallback,
@@ -183,6 +193,8 @@ function LiveVideo({
   /** Shown in place of the player while no language has a stream. */
   fallback?: ReactNode
   selectedLanguage: string | undefined
+  /** What the menu shows when the event has no stream to start on. */
+  pageLanguage: string
   onLanguageChange: (language: string) => void
   /** The viewer has joined, so the stream plays out loud. */
   soundOn: boolean
@@ -196,11 +208,11 @@ function LiveVideo({
   // the pick. Without a pick (or a pick outside the list) the default is the
   // stream-based one.
   const language =
-    selectedLanguage &&
+    (selectedLanguage &&
     (APP_LANGUAGE_CODES.includes(selectedLanguage) ||
       languages.includes(selectedLanguage))
       ? selectedLanguage
-      : resolveVideoLanguage(languages, undefined)
+      : resolveVideoLanguage(languages, undefined)) ?? pageLanguage
   const entries = labelledVideos(videos)
   // The viewer's own pick stands; otherwise the first stream in the language.
   // A language with no stream has no current video: the fallback shows.
@@ -209,42 +221,24 @@ function LiveVideo({
       (e) => e.video.id === selectedVideoId && e.language === language,
     ) ?? entries.find((e) => e.language === language)
 
-  // One link per language, not one per stream: a language with more than one
-  // stream behind it is still a single choice here, its first stream by
-  // display order.
-  const languageEntries = (() => {
-    const byLanguage = new Map<string, (typeof entries)[number]>()
-    for (const entry of entries) {
-      if (!byLanguage.has(entry.language)) byLanguage.set(entry.language, entry)
-    }
-    // Every language Studio offers for a stream is listed, stream or not.
-    // The ones with a video (marked live) come first, in the event's order,
-    // then the rest in the platform's order.
-    const all: { language: string; video?: EventYoutube }[] = [
-      ...byLanguage.values(),
-    ].map((entry) => ({ language: entry.language, video: entry.video }))
-    for (const { code } of APP_LANGUAGES) {
-      if (!byLanguage.has(code)) all.push({ language: code })
-    }
-    return all
+  // One entry per language, not one per stream: a language with more than
+  // one stream behind it is still a single choice here, its first stream by
+  // display order. Every language Studio offers for a stream is listed,
+  // stream or not: the ones with a video (marked live) first, in the event's
+  // order, then the rest in the platform's order.
+  const menuItems: StreamMenuItem[] = (() => {
+    const live = [...new Set(entries.map((e) => e.language))]
+    return [
+      ...live.map((code) => ({ language: code, live: true })),
+      ...APP_LANGUAGES.filter(({ code }) => !live.includes(code)).map(({ code }) => ({
+        language: code,
+        live: false,
+      })),
+    ]
   })()
 
-  // Three languages show as buttons, the rest sit behind "More". The one in
-  // use always stays on the row, taking the last slot if it would be hidden.
-  const [moreOpen, setMoreOpen] = useState(false)
-  const VISIBLE_LANGUAGES = 3
-  const visibleEntries = languageEntries.slice(0, VISIBLE_LANGUAGES)
-  const moreEntries = languageEntries.slice(VISIBLE_LANGUAGES)
-  const hiddenActive = moreEntries.findIndex((e) => e.language === language)
-  if (hiddenActive !== -1) {
-    const [active] = moreEntries.splice(hiddenActive, 1)
-    const displaced = visibleEntries.pop()
-    visibleEntries.push(active)
-    if (displaced) moreEntries.unshift(displaced)
-  }
-
-  /** Play `video`, and take the page's language with it. */
-  const pickStream = (video: EventYoutube | undefined, lng: string) => {
+  /** Play the language's first stream, and take the page's language with it. */
+  const pickStream = (lng: string) => {
     if (lng !== language) {
       track('stream_language_change', {
         wb_event_id: eventId,
@@ -252,91 +246,132 @@ function LiveVideo({
         previous_language: language,
       })
     }
-    setSelectedVideoId(video?.id)
+    setSelectedVideoId(entries.find((e) => e.language === lng)?.video.id)
     onLanguageChange(lng)
   }
 
+  /**
+   * Expand: the browser's own full screen where it is allowed, and the
+   * player laid over the whole page where it is not — an iPhone, which only
+   * full-screens a bare <video>, or an embed whose host left out
+   * `allow="fullscreen"`. The overlay is set first, so a refusal leaves it
+   * standing rather than leaving the tap doing nothing.
+   */
+  const playerRef = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
+
+  // Leaving the browser's full screen (Esc, the back gesture) leaves the
+  // overlay too.
+  useEffect(() => {
+    const onChange = () => {
+      if (!fullscreenElement()) setExpanded(false)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    document.addEventListener('webkitfullscreenchange', onChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      document.removeEventListener('webkitfullscreenchange', onChange)
+    }
+  }, [])
+
+  // The overlay alone has no Esc of its own.
+  useEffect(() => {
+    if (!expanded) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded])
+
+  const expand = async () => {
+    track('live_stream_expand', {
+      wb_event_id: eventId,
+      stream_language: current?.language,
+    })
+    setExpanded(true)
+    const target = playerRef.current as FullscreenTarget | null
+    const request = target?.requestFullscreen ?? target?.webkitRequestFullscreen
+    if (!target || !request) return
+    try {
+      await request.call(target)
+    } catch {
+      // Refused: the overlay stands in for it.
+    }
+  }
+
+  const collapse = () => {
+    if (fullscreenElement()) {
+      const doc = document as FullscreenDocument
+      const exit = doc.exitFullscreen ?? doc.webkitExitFullscreen
+      Promise.resolve(exit?.call(doc)).catch(() => {})
+    }
+    setExpanded(false)
+  }
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col lg:gap-3">
       {current ? (
-        <EventLiveVideo
-          key={current.video.id}
-          url={current.video.url}
-          eventId={eventId}
-          language={current.language}
-          autoPlay
-          soundOn={soundOn}
-        />
+        <div
+          ref={playerRef}
+          className={cn(
+            'relative',
+            expanded && 'fixed inset-0 z-[60] flex items-center justify-center bg-black',
+          )}
+        >
+          <EventLiveVideo
+            key={current.video.id}
+            url={current.video.url}
+            eventId={eventId}
+            language={current.language}
+            autoPlay
+            soundOn={soundOn}
+            expanded={expanded}
+          />
+          {expanded && (
+            <button
+              type="button"
+              onClick={collapse}
+              aria-label={t('common.close')}
+              className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       ) : (
         fallback
       )}
 
-      {/* One control for stream and language: live languages first, three
-          on the row, the rest behind "More". */}
-      {languageEntries.length > 0 ? (
-        <div className="flex flex-nowrap items-center gap-1.5 max-lg:px-4 sm:gap-2">
-          <Globe className="size-5 shrink-0 text-[#222222]" aria-hidden="true" />
-          <span className="sr-only">{t('eventView.videoLanguage')}</span>
-
-          {visibleEntries.map(({ video, language: lng }) => {
-            const on = lng === language
-            return (
+      {/* The design's bar under the player: the stream menu on the left,
+          Expand on the right. On a phone it is a white strip across the
+          screen; from `lg` up, a plain row under the rounded player. */}
+      <div className="flex h-12 items-center gap-3 border-b border-[#ECECEC] bg-white px-4 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0">
+        <StreamMenu
+          items={menuItems}
+          value={language}
+          onPick={pickStream}
+        />
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          {current && (
+            <>
+              <span aria-hidden="true" className="h-6 w-px bg-[#ECECEC]" />
               <button
-                key={lng}
                 type="button"
-                aria-pressed={on}
-                onClick={() => pickStream(video, lng)}
-                className={cn(
-                  'flex h-9 min-w-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors sm:px-4',
-                  on
-                    ? 'bg-[#1a1a1a] font-semibold text-white'
-                    : 'border border-[#e8e6e3] bg-white text-[#222222] hover:bg-[#fbfbfb]',
-                )}
+                onClick={expand}
+                className="flex h-9 items-center gap-2 text-[15px] text-[#222222] transition-colors hover:text-[#6b6560]"
               >
-                {video && <LiveDot />}
-                <span lang={lng} className={cn('truncate', contentLanguageFontClass(lng))}>
-                  {nativeLanguageName(lng)}
-                </span>
+                <Maximize className="size-5" aria-hidden="true" />
+                {t('eventView.expand')}
               </button>
-            )
-          })}
-
-          {moreEntries.length > 0 && (
-            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#e8e6e3] bg-white px-3 text-sm sm:px-4 text-[#222222] transition-colors hover:bg-[#fbfbfb]"
-                >
-                  {t('eventView.moreLanguages', { defaultValue: 'More' })}
-                  <ChevronDown className="size-4" aria-hidden="true" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                className="max-h-72 w-56 gap-0 overflow-y-auto p-1"
-              >
-                {moreEntries.map(({ video, language: lng }) => (
-                  <button
-                    key={lng}
-                    type="button"
-                    onClick={() => {
-                      pickStream(video, lng)
-                      setMoreOpen(false)
-                    }}
-                    className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[#222222] hover:bg-[#f4f3f1]"
-                  >
-                    {video && <LiveDot />}
-                    <span lang={lng} className={contentLanguageFontClass(lng)}>
-                      {nativeLanguageName(lng)}
-                    </span>
-                  </button>
-                ))}
-              </PopoverContent>
-            </Popover>
+            </>
           )}
+          {/* The viewer's avatar, on a phone: the player owns the top of the
+              screen there, so it rides this bar instead. From `lg` up it is
+              in the shell's top right corner. */}
+          <UserMenu className="static lg:hidden" />
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }
@@ -397,35 +432,36 @@ const EventView = () => {
   const { setLocale } = useLocale()
   const [videoLanguage, setVideoLanguage] = useState<string>()
   // The page language and the stream picker are one choice: a change made
-  // elsewhere (the requests tab's menu) moves the picker too. The first
-  // render is left alone, so the picker still opens on its own default.
+  // elsewhere (a `?lang=` link followed in place) moves the picker too. The
+  // first render is left alone, so the picker still opens on its own default.
   const previousLanguage = useRef(language)
   useEffect(() => {
     if (previousLanguage.current === language) return
     previousLanguage.current = language
     setVideoLanguage(language)
   }, [language])
-  // Narrow screens show one pane at a time, switched from the bottom bar;
-  // from `lg` up they are all on screen and this is ignored. The stream is
-  // the base page and opens first: the video lives in that pane and nowhere
-  // else, so opening anywhere else would be arriving at a live ceremony with
-  // no ceremony.
+  // Narrow screens pin the live player to the top and show one pane under
+  // it at a time, switched from the tabs below the player; from `lg` up
+  // every pane is on screen and this is ignored. The requests are the base
+  // page and open first — the ceremony plays above them whichever tab is
+  // open, so no tab has to be "the stream".
   //
-  // The pane is in the URL (`?tab=paritta`) so the phone's back button steps
-  // from the requests to the stream instead of leaving the event; on the
-  // stream it behaves as usual.
+  // The pane is in the URL (`?tab=details`) so the phone's back button steps
+  // from the details to the requests instead of leaving the event; on the
+  // requests it behaves as usual. Older links (`?tab=paritta`, or none,
+  // which used to open on the stream) land on the requests.
   const tabParam = params.get('tab')
-  const tab: EventTab = tabParam === 'paritta' || tabParam === 'app' ? tabParam : 'live'
+  const tab: EventTab =
+    tabParam === 'details' ? 'details' : SHOW_GET_APP && tabParam === 'app' ? 'app' : 'paritta'
 
   /**
    * Requests ticked for a chant (sample.md 2 and 6).
    *
    * Held here rather than in PrayerRequests because the "Chant for N
-   * requests" bar belongs in the shell's flow, directly above the bottom
-   * nav. Positioned inside the requests panel it landed against whichever
-   * ancestor happened to be positioned — the sticky aside on a wide screen,
-   * the panel itself on a phone — so it was clipped by the nav or pushed
-   * off-screen entirely.
+   * requests" bar belongs in the shell's flow, at its foot. Positioned
+   * inside the requests panel it landed against whichever ancestor happened
+   * to be positioned — the sticky aside on a wide screen, the panel itself
+   * on a phone — so it was clipped or pushed off-screen entirely.
    */
   const [chantSelection, setChantSelection] = useState<Map<string, PrayerRequest>>(
     new Map(),
@@ -494,21 +530,19 @@ const EventView = () => {
   }
 
   /**
-   * Switching panes from the foot bar, wherever it is drawn. The paritta
-   * sheet is drawn over the page with the bar beneath it, so a tap there is
-   * also the way out of it - the same way out its own back arrow is.
+   * Switching panes from the tabs under the player. Leaving the requests
+   * drops any ticks made for a chant, so they do not wait unseen behind
+   * another tab.
    */
   const goToTab = (next: EventTab) => {
-    if (next !== tab) {
-      track('event_tab_open', { wb_event_id: eventId, tab: next })
-    }
-    closeChant()
     if (next === tab) return
-    if (next === 'live') {
+    track('event_tab_open', { wb_event_id: eventId, tab: next })
+    closeChant()
+    if (next === 'paritta') {
       // Back to the base page. If this visit pushed the pane on top of it,
-      // step back so the history does not grow a loop of live > paritta >
-      // live; otherwise (arrived straight on a pane's link) replace it.
-      if (location.state?.pushedFromLive) navigate(-1)
+      // step back so the history does not grow a loop of requests > details
+      // > requests; otherwise (arrived straight on a pane's link) replace it.
+      if (location.state?.pushedFromRequests) navigate(-1)
       else
         setParams(
           (prev) => {
@@ -526,10 +560,10 @@ const EventView = () => {
         out.set('tab', next)
         return out
       },
-      // From the stream a pane is a new step (back returns to the stream);
-      // between panes it swaps in place, so back still goes to the stream.
-      tab === 'live'
-        ? { state: { pushedFromLive: true } }
+      // From the requests a pane is a new step (back returns to them);
+      // between panes it swaps in place, so back still goes to the requests.
+      tab === 'paritta'
+        ? { state: { pushedFromRequests: true } }
         : { replace: true, state: location.state },
     )
   }
@@ -594,9 +628,6 @@ const EventView = () => {
    */
   const canChant = ENABLE_REQUEST_CHANT && Boolean(data?.group_recitation_collection_id)
 
-  /** The event has a live stream. */
-  const covered = Boolean(data?.youtube?.length)
-
   // The event's own content — title, description, prayer requests — follows
   // the interface language, which a stream pick also moves: someone
   // switching to the Tibetan stream reads the page in Tibetan too.
@@ -655,25 +686,26 @@ const EventView = () => {
         <RequestWordingProvider
           value={wordingForTradition(data?.group_tradition?.code)}
         >
-          {/* The viewer's avatar, pinned to the page's own top right corner
-              (the shell is `fixed`, so this is its corner) and kept there as
-              the content scrolls. */}
-          {data && <UserMenu className={cn('z-30', tab === 'live' && 'max-lg:hidden')} />}
-          {/* The one scrolling region: `min-h-0` so it yields to the bar below
-              instead of pushing it off the shell. `pt-10` stands in for the
-              header, which draws nothing: as a row of the shell it held
-              40px of empty screen open for the whole visit, where as
-              padding the same gap scrolls away with the content. */}
-          {/* Comes up as the cover lifts, a touch slower than the cover
-              goes, so the two read as one movement rather than a swap.
-              Not on the shell itself: a transform there would make it the
-              containing block for the cover's `fixed`, and the cover would
-              be boxed into the shell instead of the screen. */}
-          <div
-            className={cn(
-              'min-h-0 flex-1 overflow-y-auto pb-6 pt-10',
-            )}
-          >
+          {/* The viewer's avatar, from `lg` up, pinned to the page's own top
+              right corner (the shell is `fixed`, so this is its corner) and
+              kept there as the content scrolls. On a phone the player owns
+              the top of the screen, so the avatar rides the bar under it
+              (see LiveVideo). */}
+          {data && <UserMenu className="z-30 max-lg:hidden" />}
+          {/* From `lg` up, the one scrolling region: `min-h-0` so it yields
+              to the bar below instead of pushing it off the shell. `pt-10`
+              stands in for the header, which draws nothing: as a row of the
+              shell it held 40px of empty screen open for the whole visit,
+              where as padding the same gap scrolls away with the content.
+
+              On a phone it does not scroll itself: it is a column holding
+              the pinned player and tabs, and the open tab's pane under them
+              is what scrolls.
+
+              No transform here: it would make this the containing block for
+              the expanded player's `fixed`, boxing it into the shell instead
+              of the screen. */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:block lg:overflow-y-auto lg:pb-6 lg:pt-10">
             {isLoading && (
               // A spinner alone, centred on the page, rather than a line of
               // text at its top: the page is still deciding what it is, so
@@ -697,29 +729,26 @@ const EventView = () => {
             )}
 
             {data && (
-            /* Desktop: details left, requests in a sticky sidebar on the right.
-               Mobile: one column, the panes switched from the bottom bar
-               (whose own button order is independent — see EventBottomNav). */
-            <div className="px-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-              {/* The stream pane: the video and everything about the event.
-                  On a phone it is one of the three tabs; from `lg` up it is
-                  simply the left column. */}
-              <section
-                className={cn(
-                  'flex flex-col gap-6',
-                  tab !== 'live' && 'max-lg:hidden',
-                )}
-              >
+            /* Desktop: the player and the details left, the requests in a
+               sticky sidebar on the right.
+               Mobile: one column — the player and the tabs pinned at the
+               top (`order-1`, `order-2`), and under them the open tab's
+               pane (`order-3`), the only part that scrolls. The DOM order
+               serves the desktop grid; `order` rearranges it for the phone. */
+            <div className="flex min-h-0 flex-1 flex-col lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8 lg:px-4">
+              {/* The left column from `lg` up. On a phone it is `contents`,
+                  so its two parts join the column above on their own: the
+                  player pinned at the top, the details as a tab's pane. */}
+              <section className="contents lg:flex lg:flex-col lg:gap-6">
                 {/* The live video, which appears here and nowhere else; the
-                    event image is the fallback. */}
-                {/* The hero: on a phone it runs to the screen's top, left and
-                    right edges, cancelling the scroll region's header gap
-                    (`pt-10`) and the page's side padding (`px-4`). */}
-                <div className="max-lg:-mx-4 max-lg:-mt-10">
+                    event image is the fallback. On a phone it runs to the
+                    screen's top, left and right edges. */}
+                <div className="shrink-0 max-lg:order-1">
                   <LiveVideo
                     eventId={data.id}
                     videos={data.youtube ?? []}
                     selectedLanguage={videoLanguage}
+                    pageLanguage={language}
                     onLanguageChange={handleVideoLanguageChange}
                     soundOn={joined}
                     fallback={
@@ -736,7 +765,15 @@ const EventView = () => {
                   />
                 </div>
 
-                <div className="flex flex-col gap-6">
+                {/* "Event details": a tab's pane on a phone, the rest of the
+                    left column from `lg` up. */}
+                <div
+                  className={cn(
+                    'flex flex-col gap-6',
+                    'max-lg:order-3 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:px-4 max-lg:pb-24 max-lg:pt-5',
+                    tab !== 'details' && 'max-lg:hidden',
+                  )}
+                >
                   <div className="flex flex-col gap-3">
                     <h1
                       lang={metaLang}
@@ -817,14 +854,21 @@ const EventView = () => {
                       ))}
                     </div>
                   )}
-                </div>
 
-                {/* The space's own posts, under the event itself. */}
-                <SpacePosts groupId={data.group_id} groupName={data.group_name} />
+                  {/* The space's own posts, under the event itself. */}
+                  <SpacePosts groupId={data.group_id} groupName={data.group_name} />
+                </div>
               </section>
 
+              {/* The tabs under the player, on a phone. */}
+              <EventTabs
+                tab={tab}
+                onTabChange={goToTab}
+                className="max-lg:order-2 lg:hidden"
+              />
+
               {/* Prayer or paritta requests, whichever the space's tradition
-                  asks for. */}
+                  asks for. On a phone, the "Paritta requests" tab's pane. */}
               <aside
                 className={cn(
                   // A column of its own height on a wide screen, capped to
@@ -842,8 +886,10 @@ const EventView = () => {
                   // start that many pixels lower than the video beside it,
                   // the two sharing one grid row though they are.
                   'lg:sticky lg:top-0 lg:flex lg:max-h-[calc(100dvh-5rem)] lg:flex-col lg:gap-3',
-                  // On a phone the app pane has its own tab, so a visit to
-                  // the app tab must not show this column too.
+                  // On a phone, the pane under the tabs that scrolls; the
+                  // foot padding lets the last request clear the floating
+                  // share button.
+                  'max-lg:order-3 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:pb-24',
                   tab !== 'paritta' && 'max-lg:hidden',
                 )}
               >
@@ -860,25 +906,21 @@ const EventView = () => {
                   </div>
                 )}
 
-                {/* Pali-tradition (Theravada) spaces only: the offering of
-                    paritta, above where the requests are made. */}
+                {/* Pali-tradition (Theravada) spaces only, from `lg` up: the
+                    offering of paritta, above where the requests are made.
+                    Not on a phone, where the pinned player is the top of
+                    the screen and the requests start right under the tabs. */}
                 {wordingForTradition(data.group_tradition?.code) === 'paritta' && (
                   <img
                     src={parittaOffering}
                     alt=""
                     // A fixed 5:2 banner, the art's own proportions (a crowd
                     // either side of the family and the monks), so nothing
-                    // is cropped and it takes far less height than the 16:9
-                    // frame it replaced; the background colour is a fallback
-                    // while the image loads.
-                    // On a phone it opens the tab, so it cancels the scroll
-                    // region's 40px top padding and the grid's side padding,
-                    // to sit flush with the screen edges with no gap above.
-                    // `lg` and up, the same frame as the live video beside
-                    // it — same corner radius, same hairline border — so
-                    // the two read as a matched pair rather than one of
-                    // them looking slightly off.
-                    className="block aspect-[5/2] w-full shrink-0 rounded-lg bg-[#fcf0db] object-cover max-lg:-mx-4 max-lg:-mt-10 max-lg:w-[calc(100%+2rem)] max-lg:max-w-none max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]"
+                    // is cropped; the background colour is a fallback while
+                    // the image loads. The same frame as the live video
+                    // beside it — same corner radius, same hairline border —
+                    // so the two read as a matched pair.
+                    className="block aspect-[5/2] w-full shrink-0 rounded-xl border border-[#ECECEC] bg-[#fcf0db] object-cover max-lg:hidden"
                   />
                 )}
 
@@ -905,7 +947,12 @@ const EventView = () => {
               {/* The way into the app: a pane on a phone (the web view has its
                   own above the requests). Off unless VITE_SHOW_GET_APP. */}
               {SHOW_GET_APP && (
-                <div className={cn('lg:hidden', tab !== 'app' && 'max-lg:hidden')}>
+                <div
+                  className={cn(
+                    'lg:hidden max-lg:order-3 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:px-4 max-lg:pb-24 max-lg:pt-5',
+                    tab !== 'app' && 'max-lg:hidden',
+                  )}
+                >
                   <InAppPane
                     eventId={data.id}
                     spaceName={data.group_sub_title || data.group_name}
@@ -919,32 +966,31 @@ const EventView = () => {
 
           {/* The shell's bottom stack, outside the scroll region and in the
               shell's flow, so it sits at the foot of the shell whatever the
-              content does: the chant bar when something is ticked, the nav
-              under it, and the share button floating clear of both.
-              `relative` is what the button anchors to — it clears this stack
-              by measuring it (`bottom-full`) rather than by a guessed offset
-              from the shell's foot, which the chant bar, the breakpoint and
-              the device's safe-area inset all change. */}
+              content does: the chant bar when something is ticked, and the
+              share button floating clear of it. `relative` is what the
+              button anchors to — it clears this stack by measuring it
+              (`bottom-full`) rather than by a guessed offset from the
+              shell's foot, which the chant bar, the breakpoint and the
+              device's safe-area inset all change. */}
           {data && (
             <div
               className={cn(
-                'relative shrink-0',
-                // From `lg` up this stack holds nothing — the nav and the
-                // chant bar are both `lg:hidden` there — so it is taken out
-                // of the flow and pinned to the foot of the shell. The share
-                // button hangs off its top edge, which makes that edge the
-                // shell's own bottom: the button is then at the shell's
-                // bottom-left by construction, not because the stack happens
-                // to measure zero.
-                'lg:absolute lg:inset-x-0 lg:bottom-0 lg:z-40',
+                'relative shrink-0 pb-[env(safe-area-inset-bottom)]',
+                // From `lg` up this stack holds nothing — the chant bar is
+                // `lg:hidden` there — so it is taken out of the flow and
+                // pinned to the foot of the shell. The share button hangs
+                // off its top edge, which makes that edge the shell's own
+                // bottom: the button is then at the shell's bottom-left by
+                // construction, not because the stack happens to measure
+                // zero.
+                'lg:absolute lg:inset-x-0 lg:bottom-0 lg:z-40 lg:pb-0',
               )}
             >
-              {/* sample.md 6: a long card above the bottom bar, once
-                  something is ticked. In the flow like the nav below it, so
-                  nothing can clip it and it cannot overlap the nav. Hidden
-                  along with the requests panel on a phone showing another
-                  tab, and from `lg` up, where it sits under the requests
-                  column instead — the nav it belongs above is gone there. */}
+              {/* sample.md 6: a long card at the foot of the shell, once
+                  something is ticked. In the flow, so nothing can clip it.
+                  Hidden along with the requests panel on a phone showing
+                  another tab, and from `lg` up, where it sits under the
+                  requests column instead. */}
               {canChant && chantSelection.size > 0 && (
                 <div
                   className={cn(
@@ -959,12 +1005,6 @@ const EventView = () => {
                 </div>
               )}
 
-              <EventBottomNav
-                tab={tab}
-                onTabChange={goToTab}
-                live={covered}
-              />
-
               <EventShareButton eventId={data.id} title={meta?.name} />
             </div>
           )}
@@ -978,13 +1018,6 @@ const EventView = () => {
               mantraText={resolveMantraText()}
               onRequireIdentity={requireIdentity}
               onClose={closeChant}
-              bottomNav={
-                <EventBottomNav
-                  tab={tab}
-                  onTabChange={goToTab}
-                  live={covered}
-                />
-              }
               onPrayersRecorded={() => {
                 queryClient.invalidateQueries({
                   queryKey: ['eventPrayerRequests', data.id],
