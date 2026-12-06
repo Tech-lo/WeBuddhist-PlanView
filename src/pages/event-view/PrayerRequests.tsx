@@ -5,11 +5,19 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2 } from 'lucide-react'
+import { Check, CheckCircle2, Trash2 } from 'lucide-react'
 import { AnjaliIcon } from './EventBottomNav'
 import api from '@/lib/api'
 import { track } from '@/lib/track'
 import { Button } from '@/components/ui/atom/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/atom/dialog'
 import { cn } from '@/lib/utils'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { useLocale } from '@/i18n/use-locale'
@@ -48,14 +56,30 @@ type Origin = { x: number; y: number }
 const PAGE_SIZE = 20
 const BODY_MAX_LENGTH = 280
 
+/** The order the server lists requests in. */
+type RequestSort = 'newest' | 'oldest'
+
+/**
+ * The chips over the list. Newest and Oldest are everyone's, in the server's
+ * order; Mine is the viewer's own, newest first.
+ */
+type RequestFilter = RequestSort | 'mine'
+
+const FILTER_LABEL_KEYS: Record<RequestFilter, string> = {
+  newest: 'prayerRequests.filterNewest',
+  oldest: 'prayerRequests.filterOldest',
+  mine: 'prayerRequests.filterMine',
+}
+
 const fetchPrayerRequests = async (
   eventId: string,
   skip: number,
   language: PrayerLanguage,
+  sort: RequestSort,
 ): Promise<PrayerRequestsResponse> => {
   const { data } = await api.get<PrayerRequestsResponse>(
     `/api/v1/events/${eventId}/prayer-requests`,
-    { params: { skip, limit: PAGE_SIZE, language } },
+    { params: { skip, limit: PAGE_SIZE, language, sort } },
   )
   return data
 }
@@ -348,6 +372,7 @@ function PrayerRequestItem({
   eventId,
   request,
   onPray,
+  onDelete,
   praying,
   selected,
   onToggleSelected,
@@ -356,6 +381,8 @@ function PrayerRequestItem({
   eventId: string
   request: PrayerRequest
   onPray: (request: PrayerRequest, origin: Origin) => void
+  /** Asks to delete one of the viewer's own requests; the list confirms first. */
+  onDelete: (request: PrayerRequest) => void
   praying: boolean
   selected: boolean
   onToggleSelected: (request: PrayerRequest) => void
@@ -561,6 +588,32 @@ function PrayerRequestItem({
               )}
             >
               <AnjaliIcon className="size-[18px]" />
+            </span>
+          )}
+
+          {/* The writer's own request has no joined hands — they cannot pray
+              for it — so the same corner holds its delete. A span, not a
+              button, for the same reason as the hands: the card may itself
+              be a button. Its own tap, so it never toggles the selection. */}
+          {request.is_mine && (
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label={t('prayerRequests.delete')}
+              title={t('prayerRequests.delete')}
+              onClick={(e) => {
+                stopToggle(e)
+                onDelete(request)
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                e.stopPropagation()
+                onDelete(request)
+              }}
+              className="ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-[color:var(--card-chip)] text-[color:var(--card-muted)] transition-colors hover:bg-white hover:text-destructive"
+            >
+              <Trash2 className="size-4" />
             </span>
           )}
         </div>
@@ -878,16 +931,27 @@ export function PrayerRequests({
   const [dialogOpen, setDialogOpen] = useState(false)
   const pendingAction = useRef<(() => void) | null>(null)
   const [prayError, setPrayError] = useState<string>()
-  const [filter, setFilter] = useState<'newest' | 'mine'>('newest')
+  const [filter, setFilter] = useState<RequestFilter>('newest')
+  /** The viewer's own request they asked to delete, while the confirm is up. */
+  const [pendingDelete, setPendingDelete] = useState<PrayerRequest | null>(null)
+
+  // Mine needs an identity to match requests against. Without one there is
+  // nothing to show under it, so the second chip is oldest first instead.
+  const filters: RequestFilter[] = ['newest', hasIdentity ? 'mine' : 'oldest']
+  // A choice no longer on offer — Mine after signing out, Oldest once an
+  // identity is chosen — falls back to Newest.
+  const activeFilter: RequestFilter = filters.includes(filter) ? filter : 'newest'
+  const showingMine = activeFilter === 'mine'
+  const sort: RequestSort = activeFilter === 'oldest' ? 'oldest' : 'newest'
 
   // The caller's identity changes my_prayer_count, so it is part of the key.
   const viewer = user?.uid ?? guest?.key ?? 'anonymous'
-  const queryKey = ['eventPrayerRequests', eventId, language, viewer]
+  const queryKey = ['eventPrayerRequests', eventId, language, viewer, sort]
 
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useInfiniteQuery({
       queryKey,
-      queryFn: ({ pageParam }) => fetchPrayerRequests(eventId, pageParam, language),
+      queryFn: ({ pageParam }) => fetchPrayerRequests(eventId, pageParam, language, sort),
       initialPageParam: 0,
       getNextPageParam: (last) => {
         const next = last.skip + last.prayer_requests.length
@@ -956,6 +1020,61 @@ export function PrayerRequests({
     },
   })
 
+  const remove = useMutation({
+    mutationFn: async (request: PrayerRequest) => {
+      try {
+        await api.delete(`/api/v1/events/${eventId}/prayer-requests/${request.id}`)
+      } catch (e) {
+        // Already gone — deleted from another tab or the app: the card goes
+        // either way, which is what the writer asked for. Only the route's
+        // own 404: a bare one is a backend without the route, not a delete.
+        const gone =
+          isAxiosError(e) &&
+          e.response?.status === 404 &&
+          e.response.data?.detail === 'NOT_A_PRAYER_REQUEST'
+        if (!gone) throw e
+      }
+    },
+    onSuccess: (_, request) => {
+      track('prayer_request_delete', {
+        wb_event_id: eventId,
+        signed_in: !!auth.currentUser,
+      })
+      // A ticked request must not be chanted for after it is gone.
+      if (selectedIds.has(request.id)) onToggleSelected(request)
+      // Out of every list of this event held — each language and order —
+      // straight away, then refetched so the totals are the server's.
+      queryClient.setQueriesData<InfiniteData<PrayerRequestsResponse>>(
+        { queryKey: ['eventPrayerRequests', eventId] },
+        (old) => {
+          if (!old) return old
+          const held = old.pages.some((page) =>
+            page.prayer_requests.some((entry) => entry.id === request.id),
+          )
+          if (!held) return old
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              prayer_requests: page.prayer_requests.filter(
+                (entry) => entry.id !== request.id,
+              ),
+              total: Math.max(page.total - 1, 0),
+            })),
+          }
+        },
+      )
+      queryClient.invalidateQueries({ queryKey: ['eventPrayerRequests', eventId] })
+      setPendingDelete(null)
+    },
+  })
+
+  const closeDelete = () => {
+    if (remove.isPending) return
+    setPendingDelete(null)
+    remove.reset()
+  }
+
   const requireIdentity = (then: () => void) => {
     pendingAction.current = then
     setDialogOpen(true)
@@ -991,8 +1110,6 @@ export function PrayerRequests({
     () => data?.pages.flatMap((page) => page.prayer_requests) ?? [],
     [data],
   )
-  // Signing out while on "Mine" falls back to everyone's.
-  const showingMine = filter === 'mine' && hasIdentity
   const requests = useMemo(
     () => (showingMine ? allRequests.filter((request) => request.is_mine) : allRequests),
     [allRequests, showingMine],
@@ -1047,22 +1164,22 @@ export function PrayerRequests({
       />
 
       <div className="flex items-center justify-between gap-2 px-4 pb-2">
-        {/* Newest is everyone's, newest first, as the server sends it. */}
+        {/* Newest and Mine with an identity; Newest and Oldest without. */}
         <div role="group" className="flex items-center gap-1.5">
-          {(['newest', ...(hasIdentity ? (['mine'] as const) : [])] as const).map((key) => (
+          {filters.map((key) => (
             <button
               key={key}
               type="button"
-              aria-pressed={(showingMine ? 'mine' : 'newest') === key}
+              aria-pressed={activeFilter === key}
               onClick={() => setFilter(key)}
               className={cn(
                 'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                (showingMine ? 'mine' : 'newest') === key
+                activeFilter === key
                   ? 'border-[#362a26] bg-[#362a26] text-white'
                   : 'border-[#e6dfd3] bg-[#faf7f2] text-[#3D3D3A] hover:bg-[#f1ebe0]',
               )}
             >
-              {t(key === 'mine' ? 'prayerRequests.filterMine' : 'prayerRequests.filterNewest')}
+              {t(FILTER_LABEL_KEYS[key])}
             </button>
           ))}
         </div>
@@ -1093,6 +1210,7 @@ export function PrayerRequests({
                 eventId={eventId}
                 request={request}
                 onPray={handlePray}
+                onDelete={setPendingDelete}
                 praying={pray.isPending && pray.variables === request.id}
                 selected={selectable && selectedIds.has(request.id)}
                 onToggleSelected={onToggleSelected}
@@ -1116,6 +1234,41 @@ export function PrayerRequests({
           </div>
         )}
       </div>
+
+      <Dialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDelete()
+        }}
+      >
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{t('prayerRequests.deleteTitle')}</DialogTitle>
+            <DialogDescription>{t('prayerRequests.deleteBody')}</DialogDescription>
+          </DialogHeader>
+          {/* Which request, so a writer with several knows it is the right one. */}
+          {pendingDelete && (
+            <p className="line-clamp-3 whitespace-pre-line break-words rounded-lg bg-[#faf7f2] px-3 py-2 text-sm text-[#3D3D3A]">
+              {pendingDelete.body}
+            </p>
+          )}
+          {remove.isError && (
+            <p className="text-xs text-destructive">{errorMessage(remove.error, t)}</p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={closeDelete} disabled={remove.isPending}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() => pendingDelete && remove.mutate(pendingDelete)}
+            >
+              {remove.isPending ? t('common.loading') : t('prayerRequests.deleteConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <IdentityDialog
         open={dialogOpen}
