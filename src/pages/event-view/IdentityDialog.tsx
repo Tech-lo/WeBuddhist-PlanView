@@ -34,10 +34,45 @@ function GoogleMark() {
   )
 }
 
-/** Digits with a leading +, as Firebase wants it (E.164). The number must
- * include its country code; the hint under the field says so. */
-function toE164(raw: string): string {
-  return `+${raw.replace(/\D/g, '')}`
+const DEFAULT_DIAL_CODE = '91'
+
+/** Dial codes offered next to the number field; India first, as the default. */
+const COUNTRIES: { name: string; dial: string }[] = [
+  { name: 'India', dial: '91' },
+  { name: 'Nepal', dial: '977' },
+  { name: 'Bhutan', dial: '975' },
+  { name: 'Sri Lanka', dial: '94' },
+  { name: 'Bangladesh', dial: '880' },
+  { name: 'China', dial: '86' },
+  { name: 'Hong Kong', dial: '852' },
+  { name: 'Taiwan', dial: '886' },
+  { name: 'Japan', dial: '81' },
+  { name: 'South Korea', dial: '82' },
+  { name: 'Thailand', dial: '66' },
+  { name: 'Myanmar', dial: '95' },
+  { name: 'Vietnam', dial: '84' },
+  { name: 'Malaysia', dial: '60' },
+  { name: 'Singapore', dial: '65' },
+  { name: 'Mongolia', dial: '976' },
+  { name: 'United Arab Emirates', dial: '971' },
+  { name: 'United States / Canada', dial: '1' },
+  { name: 'United Kingdom', dial: '44' },
+  { name: 'Germany', dial: '49' },
+  { name: 'France', dial: '33' },
+  { name: 'Switzerland', dial: '41' },
+  { name: 'Italy', dial: '39' },
+  { name: 'Netherlands', dial: '31' },
+  { name: 'Australia', dial: '61' },
+  { name: 'New Zealand', dial: '64' },
+]
+
+/** E.164 as Firebase wants it: the chosen dial code plus the digits typed. A
+ * number typed or pasted with its own leading + is taken as already complete,
+ * and a national trunk 0 is dropped. */
+function toE164(raw: string, dial: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (raw.trim().startsWith('+')) return `+${digits}`
+  return `+${dial}${digits.replace(/^0+/, '')}`
 }
 
 function firebaseCode(error: unknown): string | undefined {
@@ -74,6 +109,7 @@ export function IdentityDialog({
   const nameInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [dial, setDial] = useState(DEFAULT_DIAL_CODE)
   const [code, setCode] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -140,7 +176,7 @@ export function IdentityDialog({
     event.preventDefault()
     void run(
       async () => {
-        setConfirmation(await sendPhoneCode(toE164(phone), RECAPTCHA_CONTAINER_ID))
+        setConfirmation(await sendPhoneCode(toE164(phone, dial), RECAPTCHA_CONTAINER_ID))
         setStep('code')
       },
       (e) => {
@@ -229,11 +265,16 @@ export function IdentityDialog({
         }}
         // Only a tap on the dim backdrop closes it. Anything else outside the
         // box was drawn by someone else — a password manager's or autofill's
-        // icon over the phone field, reCAPTCHA's layer — and a tap meant for
-        // the field must not throw away a sign-in half done.
-        onPointerDownOutside={(event) => {
+        // icon over the phone field, reCAPTCHA's layer, the keyboard's own
+        // UI taking focus — and a tap meant for the field must not throw away
+        // a sign-in half done. onInteractOutside covers both an outside
+        // pointer-down and focus moving out (which a pointer-only guard
+        // missed, so touching the phone field still closed the dialog).
+        onInteractOutside={(event) => {
           const target = event.target as Element | null
-          if (!target?.closest?.('[data-slot="dialog-overlay"]')) event.preventDefault()
+          const onBackdrop =
+            event.type.includes('pointerdown') && !!target?.closest?.('[data-slot="dialog-overlay"]')
+          if (!onBackdrop) event.preventDefault()
         }}
       >
         <DialogHeader className="text-center">
@@ -248,7 +289,7 @@ export function IdentityDialog({
             {step === 'choose' &&
               (allowGuest ? t('identity.description') : t('identity.signInRequiredDescription'))}
             {step === 'phone' && t('identity.phone.description')}
-            {step === 'code' && t('identity.phone.codeSent', { phone: toE164(phone) })}
+            {step === 'code' && t('identity.phone.codeSent', { phone: toE164(phone, dial) })}
             {step === 'name' && t('identity.phone.nameDescription')}
           </DialogDescription>
         </DialogHeader>
@@ -312,16 +353,30 @@ export function IdentityDialog({
             <label htmlFor="phone-number" className="text-sm font-medium text-[#3D3D3A]">
               {t('identity.phone.numberLabel')}
             </label>
-            <input
-              id="phone-number"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98765 43210"
-              className={inputClassName}
-            />
+            <div className="flex gap-2">
+              <select
+                aria-label={t('identity.phone.countryLabel')}
+                value={dial}
+                onChange={(e) => setDial(e.target.value)}
+                className={`${inputClassName} w-30 shrink-0 px-2`}
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c.name} value={c.dial}>
+                    {c.name} +{c.dial}
+                  </option>
+                ))}
+              </select>
+              <input
+                id="phone-number"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="98765 43210"
+                className={`${inputClassName} min-w-0 flex-1`}
+              />
+            </div>
             <p className="text-xs text-muted-foreground">{t('identity.phone.numberHint')}</p>
             <Button type="submit" disabled={busy || phone.replace(/\D/g, '').length < 6}>
               {busy ? t('common.loading') : t('identity.phone.sendCode')}
