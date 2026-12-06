@@ -12,7 +12,7 @@ import { ErrorState } from '@/pages/plan-view/micro-components/Error'
 import { track } from '@/lib/track'
 import EventLiveVideo from './EventLiveVideo'
 import StreamMenu, { type StreamMenuItem } from './StreamMenu'
-import { LANG_QUERY_PARAM, parseAppLanguage } from '@/i18n/locale-utils'
+import { LANG_QUERY_PARAM, parseAppLanguage, readLocalePick } from '@/i18n/locale-utils'
 import { APP_LANGUAGES, APP_LANGUAGE_CODES } from '@/i18n'
 import { useDateLocale } from '@/i18n/use-date-locale'
 import { useLocale } from '@/i18n/use-locale'
@@ -151,9 +151,10 @@ function videoLanguages(videos: EventYoutube[] | undefined): string[] {
 
 /**
  * The stream language shown: the viewer's own pick, else Hindi, else the
- * first stream the event has. The interface language does not seed it; the
- * page follows the stream, not the other way round (see
- * `handleVideoLanguageChange`).
+ * first stream the event has. A detected interface language does not seed
+ * it; only a language the viewer chose does (see `videoLanguage` in
+ * `EventView`), and otherwise the page follows the stream, not the other
+ * way round (see `handleVideoLanguageChange`).
  */
 function resolveVideoLanguage(
   languages: string[],
@@ -435,10 +436,18 @@ const EventView = () => {
     'en'
   const dateLocale = useDateLocale()
   const { setLocale } = useLocale()
-  const [videoLanguage, setVideoLanguage] = useState<string>()
-  // The page language and the stream picker are one choice: a change made
-  // elsewhere (a `?lang=` link followed in place) moves the picker too. The
-  // first render is left alone, so the picker still opens on its own default.
+  // The page language and the stream picker are one choice. A viewer with a
+  // language of their own — a pick kept from an earlier visit, or a link's
+  // `?lang=` — finds the picker already on it, so a language changed once is
+  // still the one selected next time. A first visit has neither and leaves
+  // it unset: the picker opens on its default (Hindi, else the first stream).
+  const [videoLanguage, setVideoLanguage] = useState<string | undefined>(() =>
+    parseAppLanguage(params.get(LANG_QUERY_PARAM)) || readLocalePick()
+      ? language
+      : undefined,
+  )
+  // A change made elsewhere (a `?lang=` link followed in place) moves the
+  // picker too.
   const previousLanguage = useRef(language)
   useEffect(() => {
     if (previousLanguage.current === language) return

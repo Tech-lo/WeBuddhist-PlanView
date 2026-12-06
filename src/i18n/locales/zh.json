@@ -159,6 +159,8 @@
     "personTimes_other": "{{count}} 次",
     "accomplished": "已圆满",
     "composerPlaceholder": "分享祈祷请求…",
+    "composerBar": "请求祈祷…",
+    "composerBar_paritta": "请求护卫经祝福…",
     "composerPlaceholder_paritta": "分享护卫经请求…",
     "chooseIntention": "选择一个发愿",
     "submit": "发布",

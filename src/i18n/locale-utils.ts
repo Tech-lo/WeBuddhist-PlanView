@@ -1,5 +1,6 @@
 import {
   APP_LANGUAGE_CODES,
+  LOCALE_PICK_KEY,
   SUPPORTED_LOCALES,
   type AppLanguage,
   type AppLocale,
@@ -31,6 +32,20 @@ export function parseAppLanguage(
 
   const base = normalized.split('-')[0]
   return APP_LANGUAGE_CODES.includes(base) ? (base as AppLanguage) : null
+}
+
+/**
+ * The language the viewer picked on an earlier visit, or null if they never
+ * picked one. Only `setLocale` writes it, so a detected default is never
+ * mistaken for a pick.
+ */
+export function readLocalePick(): AppLanguage | null {
+  try {
+    return parseAppLanguage(localStorage.getItem(LOCALE_PICK_KEY))
+  } catch {
+    // Storage blocked: no pick survives between visits.
+    return null
+  }
 }
 
 export function withLangParam(path: string, lang: string): string {

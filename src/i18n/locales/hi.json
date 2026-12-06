@@ -159,6 +159,8 @@
     "personTimes_other": "{{count}} बार",
     "accomplished": "पूर्ण",
     "composerPlaceholder": "प्रार्थना अनुरोध साझा करें…",
+    "composerBar": "प्रार्थना का अनुरोध करें…",
+    "composerBar_paritta": "परित्त आशीर्वाद का अनुरोध करें…",
     "composerPlaceholder_paritta": "परित्त अनुरोध साझा करें…",
     "chooseIntention": "एक संकल्प चुनें",
     "submit": "पोस्ट करें",
