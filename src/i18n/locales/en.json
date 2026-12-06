@@ -172,6 +172,7 @@
     "showTranslation": "Show translation",
     "errors": {
       "generic": "Something went wrong. Please try again.",
+      "deleteFailed": "Couldn't delete this request. Please try again.",
       "eventEnded": "This event has ended, so new prayer requests are closed.",
       "eventEnded_paritta": "This event has ended, so new paritta requests are closed.",
       "identityRequired": "Please sign in or enter a guest name first.",

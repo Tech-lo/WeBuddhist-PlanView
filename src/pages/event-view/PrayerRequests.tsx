@@ -133,6 +133,26 @@ function errorMessage(error: unknown, t: WordedT): string {
   return t('prayerRequests.errors.generic')
 }
 
+/**
+ * A user-facing message for a failed delete.
+ *
+ * Not `errorMessage`: there a 404 means the request is gone, but the delete
+ * already counts the route's own 404 as done. Any 404 left over — a backend
+ * without the route, say — is a delete that did not happen, and saying the
+ * request "is no longer available" would claim the opposite.
+ */
+function deleteErrorMessage(error: unknown, t: WordedT): string {
+  if (isAxiosError(error)) {
+    const detail = error.response?.data?.detail
+    const code = typeof detail === 'string' ? detail : detail?.code
+    if (code === 'GUEST_KEY_REQUIRED' || code === 'INVALID_GUEST_KEY') {
+      return t('prayerRequests.errors.identityRequired')
+    }
+    if (error.response?.status === 401) return t('prayerRequests.errors.signedOut')
+  }
+  return t('prayerRequests.errors.deleteFailed')
+}
+
 /** Whether a `#rgb` / `#rrggbb` colour is white or close enough to it to
  * disappear against a white background. */
 function isNearWhite(color: string | null | undefined): boolean {
@@ -1253,7 +1273,7 @@ export function PrayerRequests({
             </p>
           )}
           {remove.isError && (
-            <p className="text-xs text-destructive">{errorMessage(remove.error, t)}</p>
+            <p className="text-xs text-destructive">{deleteErrorMessage(remove.error, t)}</p>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={closeDelete} disabled={remove.isPending}>

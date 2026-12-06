@@ -172,6 +172,7 @@
     "showTranslation": "显示译文",
     "errors": {
       "generic": "出了点问题，请重试。",
+      "deleteFailed": "无法删除此请求，请重试。",
       "eventEnded": "活动已结束，不再接受新的祈祷请求。",
       "eventEnded_paritta": "活动已结束，不再接受新的护卫经请求。",
       "identityRequired": "请先登录或输入访客名字。",
