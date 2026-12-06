@@ -105,8 +105,8 @@
       "action": "Enter the event"
     },
     "videoLanguage": "Video language",
-    "streamLabel": "Stream:",
-    "expand": "Expand",
+    "languageLabel": "Language:",
+    "downloadApp": "Download app",
     "videoFallback": "Video {{index}}",
     "share": "Share",
     "linkCopied": "Link copied",

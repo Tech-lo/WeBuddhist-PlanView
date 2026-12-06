@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, Globe } from 'lucide-react'
 import {
   Popover,
   PopoverContent,
@@ -61,7 +61,10 @@ function StreamMenu({
             className,
           )}
         >
-          <span className="shrink-0">{t('eventView.streamLabel')}</span>
+          {/* A globe in place of the word; the word stays for screen
+              readers, so the button still says what it chooses. */}
+          <Globe className="size-5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">{t('eventView.languageLabel')}</span>
           <span
             lang={value}
             className={cn('truncate font-medium', contentLanguageFontClass(value))}

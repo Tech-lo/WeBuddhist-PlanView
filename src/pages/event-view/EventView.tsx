@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Calendar, Clock, ExternalLink, Loader2, MapPin, Maximize, Play, Users, X } from 'lucide-react'
+import { Calendar, Clock, Download, ExternalLink, Loader2, MapPin, Play, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/atom/badge'
@@ -24,7 +24,7 @@ import SpacePosts from './SpacePosts'
 import EventTabs, { type EventTab } from './EventTabs'
 import InAppPane from './InAppPane'
 import parittaOffering from '@/assets/images/paritta-offering.webp'
-import { SHOW_GET_APP } from '@/lib/app-store'
+import { SHOW_GET_APP, eventOpenUrl } from '@/lib/app-store'
 import { ENABLE_REQUEST_CHANT } from '@/lib/feature-flags'
 import UserMenu from './UserMenu'
 import EventShareButton from './EventShareButton'
@@ -159,22 +159,9 @@ function labelledVideos(videos: EventYoutube[]) {
   })
 }
 
-/** `requestFullscreen` and friends as Safari still names them. */
-type FullscreenTarget = HTMLElement & {
-  webkitRequestFullscreen?: () => Promise<void> | void
-}
-type FullscreenDocument = Document & {
-  webkitFullscreenElement?: Element | null
-  webkitExitFullscreen?: () => Promise<void> | void
-}
-
-const fullscreenElement = () => {
-  const doc = document as FullscreenDocument
-  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null
-}
-
 /**
- * The live player and the bar under it ("Stream: English ▾" and Expand).
+ * The live player and the bar under it (the globe menu, "🌐 English ▾", and
+ * "Download app").
  *
  * On a phone the two are pinned to the top of the shell with the tabs under
  * them, so the ceremony keeps playing while the requests scroll below.
@@ -202,6 +189,7 @@ function LiveVideo({
   const { t } = useTranslation()
 
   const languages = videoLanguages(videos)
+  const defaultLanguage = resolveVideoLanguage(languages, undefined)
   const [selectedVideoId, setSelectedVideoId] = useState<string>()
 
   // Any listed language can be picked, stream or not: the page below follows
@@ -212,14 +200,20 @@ function LiveVideo({
     (APP_LANGUAGE_CODES.includes(selectedLanguage) ||
       languages.includes(selectedLanguage))
       ? selectedLanguage
-      : resolveVideoLanguage(languages, undefined)) ?? pageLanguage
+      : defaultLanguage) ?? pageLanguage
   const entries = labelledVideos(videos)
   // The viewer's own pick stands; otherwise the first stream in the language.
-  // A language with no stream has no current video: the fallback shows.
+  // A language with no stream of its own still plays one: the stream already
+  // on, so picking it does not cut the ceremony off, else the default one
+  // (Hindi, else the first). The fallback shows only when the event has no
+  // stream at all.
   const current =
     entries.find(
       (e) => e.video.id === selectedVideoId && e.language === language,
-    ) ?? entries.find((e) => e.language === language)
+    ) ??
+    entries.find((e) => e.language === language) ??
+    entries.find((e) => e.video.id === selectedVideoId) ??
+    entries.find((e) => e.language === defaultLanguage)
 
   // One entry per language, not one per stream: a language with more than
   // one stream behind it is still a single choice here, its first stream by
@@ -237,7 +231,8 @@ function LiveVideo({
     ]
   })()
 
-  /** Play the language's first stream, and take the page's language with it. */
+  /** Play the language's first stream, and take the page's language with it.
+   * A language with no stream keeps the one that is playing. */
   const pickStream = (lng: string) => {
     if (lng !== language) {
       track('stream_language_change', {
@@ -246,106 +241,31 @@ function LiveVideo({
         previous_language: language,
       })
     }
-    setSelectedVideoId(entries.find((e) => e.language === lng)?.video.id)
+    setSelectedVideoId(
+      entries.find((e) => e.language === lng)?.video.id ?? current?.video.id,
+    )
     onLanguageChange(lng)
-  }
-
-  /**
-   * Expand: the browser's own full screen where it is allowed, and the
-   * player laid over the whole page where it is not — an iPhone, which only
-   * full-screens a bare <video>, or an embed whose host left out
-   * `allow="fullscreen"`. The overlay is set first, so a refusal leaves it
-   * standing rather than leaving the tap doing nothing.
-   */
-  const playerRef = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState(false)
-
-  // Leaving the browser's full screen (Esc, the back gesture) leaves the
-  // overlay too.
-  useEffect(() => {
-    const onChange = () => {
-      if (!fullscreenElement()) setExpanded(false)
-    }
-    document.addEventListener('fullscreenchange', onChange)
-    document.addEventListener('webkitfullscreenchange', onChange)
-    return () => {
-      document.removeEventListener('fullscreenchange', onChange)
-      document.removeEventListener('webkitfullscreenchange', onChange)
-    }
-  }, [])
-
-  // The overlay alone has no Esc of its own.
-  useEffect(() => {
-    if (!expanded) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExpanded(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [expanded])
-
-  const expand = async () => {
-    track('live_stream_expand', {
-      wb_event_id: eventId,
-      stream_language: current?.language,
-    })
-    setExpanded(true)
-    const target = playerRef.current as FullscreenTarget | null
-    const request = target?.requestFullscreen ?? target?.webkitRequestFullscreen
-    if (!target || !request) return
-    try {
-      await request.call(target)
-    } catch {
-      // Refused: the overlay stands in for it.
-    }
-  }
-
-  const collapse = () => {
-    if (fullscreenElement()) {
-      const doc = document as FullscreenDocument
-      const exit = doc.exitFullscreen ?? doc.webkitExitFullscreen
-      Promise.resolve(exit?.call(doc)).catch(() => {})
-    }
-    setExpanded(false)
   }
 
   return (
     <div className="flex flex-col lg:gap-3">
       {current ? (
-        <div
-          ref={playerRef}
-          className={cn(
-            'relative',
-            expanded && 'fixed inset-0 z-[60] flex items-center justify-center bg-black',
-          )}
-        >
-          <EventLiveVideo
-            key={current.video.id}
-            url={current.video.url}
-            eventId={eventId}
-            language={current.language}
-            autoPlay
-            soundOn={soundOn}
-            expanded={expanded}
-          />
-          {expanded && (
-            <button
-              type="button"
-              onClick={collapse}
-              aria-label={t('common.close')}
-              className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80"
-            >
-              <X className="size-5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        <EventLiveVideo
+          key={current.video.id}
+          url={current.video.url}
+          eventId={eventId}
+          language={current.language}
+          autoPlay
+          soundOn={soundOn}
+        />
       ) : (
         fallback
       )}
 
-      {/* The design's bar under the player: the stream menu on the left,
-          Expand on the right. On a phone it is a white strip across the
-          screen; from `lg` up, a plain row under the rounded player. */}
+      {/* The design's bar under the player: the language menu on the left,
+          "Download app" on the right. On a phone it is a white strip
+          across the screen; from `lg` up, a plain row under the rounded
+          player. */}
       <div className="flex h-12 items-center gap-3 border-b border-[#ECECEC] bg-white px-4 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0">
         <StreamMenu
           items={menuItems}
@@ -353,19 +273,20 @@ function LiveVideo({
           onPick={pickStream}
         />
         <div className="ml-auto flex shrink-0 items-center gap-3">
-          {current && (
-            <>
-              <span aria-hidden="true" className="h-6 w-px bg-[#ECECEC]" />
-              <button
-                type="button"
-                onClick={expand}
-                className="flex h-9 items-center gap-2 text-[15px] text-[#222222] transition-colors hover:text-[#6b6560]"
-              >
-                <Maximize className="size-5" aria-hidden="true" />
-                {t('eventView.expand')}
-              </button>
-            </>
-          )}
+          <span aria-hidden="true" className="h-6 w-px bg-[#ECECEC]" />
+          {/* This event's app link: it opens the app on this event when it
+              is installed and sends the visitor to their store when it is
+              not. A new tab, so the ceremony keeps playing here. */}
+          <a
+            href={eventOpenUrl(eventId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('download_app_click', { wb_event_id: eventId })}
+            className="flex h-9 items-center gap-2 text-[15px] text-[#222222] transition-colors hover:text-[#6b6560]"
+          >
+            <Download className="size-5" aria-hidden="true" />
+            {t('eventView.downloadApp')}
+          </a>
           {/* The viewer's avatar, on a phone: the player owns the top of the
               screen there, so it rides this bar instead. From `lg` up it is
               in the shell's top right corner. */}
@@ -700,11 +621,7 @@ const EventView = () => {
 
               On a phone it does not scroll itself: it is a column holding
               the pinned player and tabs, and the open tab's pane under them
-              is what scrolls.
-
-              No transform here: it would make this the containing block for
-              the expanded player's `fixed`, boxing it into the shell instead
-              of the screen. */}
+              is what scrolls. */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:block lg:overflow-y-auto lg:pb-6 lg:pt-10">
             {isLoading && (
               // A spinner alone, centred on the page, rather than a line of

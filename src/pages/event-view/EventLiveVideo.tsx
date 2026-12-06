@@ -27,7 +27,6 @@ export default function EventLiveVideo({
   language,
   autoPlay = false,
   soundOn = false,
-  expanded = false,
 }: {
   url: string
   eventId: string
@@ -35,9 +34,6 @@ export default function EventLiveVideo({
   autoPlay?: boolean
   /** The viewer has joined the event, so the stream plays out loud. */
   soundOn?: boolean
-  /** Filling the screen (Expand): the frame takes all of its box instead of
-   * a 16:9 slot, and YouTube letterboxes inside it. */
-  expanded?: boolean
 }) {
   const videoId = extractYouTubeId(url)
 
@@ -146,16 +142,10 @@ export default function EventLiveVideo({
   if (!videoId) return <VideoContent content={url} autoPlay={autoPlay} />
 
   return (
-    <div
-      className={
-        expanded
-          ? 'h-full w-full bg-black'
-          : // Pinned on a phone, so never more than half the screen: a
-            // landscape phone would otherwise have no room left for the
-            // tabs. YouTube letterboxes the picture inside the cap.
-            'aspect-video w-full overflow-hidden bg-black max-lg:max-h-[50dvh] max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]'
-      }
-    >
+    // Pinned on a phone, so never more than half the screen: a landscape
+    // phone would otherwise have no room left for the tabs. YouTube
+    // letterboxes the picture inside the cap.
+    <div className="aspect-video w-full overflow-hidden bg-black max-lg:max-h-[50dvh] max-lg:rounded-none lg:rounded-xl lg:border lg:border-[#ECECEC]">
       <YouTube
         videoId={videoId}
         title="Video"

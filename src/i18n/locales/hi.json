@@ -105,8 +105,8 @@
       "action": "कार्यक्रम में प्रवेश करें"
     },
     "videoLanguage": "वीडियो की भाषा",
-    "streamLabel": "स्ट्रीम:",
-    "expand": "बड़ा करें",
+    "languageLabel": "भाषा:",
+    "downloadApp": "ऐप डाउनलोड करें",
     "videoFallback": "वीडियो {{index}}",
     "share": "साझा करें",
     "linkCopied": "लिंक कॉपी हो गया",

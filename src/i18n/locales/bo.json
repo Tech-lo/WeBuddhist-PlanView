@@ -105,8 +105,8 @@
       "action": "མཛད་སྒོར་ཞུགས།"
     },
     "videoLanguage": "བརྙན་ཟློས་ཀྱི་སྐད་ཡིག",
-    "streamLabel": "ཐད་གཏོང་།",
-    "expand": "ཆེ་རུ་གཏོང་།",
+    "languageLabel": "སྐད་ཡིག",
+    "downloadApp": "App ཕབ་ལེན།",
     "videoFallback": "བརྙན་ཟློས། {{index}}",
     "share": "མཉམ་སྤྱོད།",
     "linkCopied": "འབྲེལ་མཐུད་པར་བཤུས་བྱས་ཟིན།",

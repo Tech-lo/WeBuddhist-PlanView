@@ -105,8 +105,8 @@
       "action": "进入法会"
     },
     "videoLanguage": "视频语言",
-    "streamLabel": "直播：",
-    "expand": "全屏",
+    "languageLabel": "语言：",
+    "downloadApp": "下载应用",
     "videoFallback": "视频 {{index}}",
     "share": "分享",
     "linkCopied": "链接已复制",

@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CalendarDays, Smartphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SHOW_GET_APP } from '@/lib/app-store'
+import { AnjaliIcon } from './AnjaliIcon'
 import { useWordedT } from './request-wording'
 
 /** The panes a phone switches between under the pinned player. */
@@ -9,10 +12,16 @@ export type EventTab = 'paritta' | 'details' | 'app'
 /** The design's maroon: the tab you are on, and the bar under it. */
 const ACTIVE = '#87152b'
 
+/** One size for every tab's icon. Lucide's icons drawn at 1.5 rather than
+ * their usual 2, so they sit at the weight of the añjali glyph beside them. */
+const ICON = 'size-5 shrink-0'
+const ICON_STROKE = 1.5
+
 /**
  * The tabs under the pinned live player: the requests (worded by the space's
- * tradition, "Paritta requests" or "Prayer requests") and the event's
- * details, plus the way into the app when that is switched on.
+ * tradition, "Paritta requests" or "Prayer requests", under the añjali the
+ * app draws for them) and the event's details (a calendar), plus the way
+ * into the app (a phone) when that is switched on.
  *
  * The player stays where it is above them, so switching tabs never stops
  * the ceremony: only what is under the tabs changes.
@@ -32,10 +41,26 @@ function EventTabs({
   const { t } = useTranslation()
   const wordedT = useWordedT()
 
-  const tabs: { id: EventTab; label: string }[] = [
-    { id: 'paritta', label: wordedT('prayerRequests.title') },
-    { id: 'details', label: t('eventView.tabs.details') },
-    ...(SHOW_GET_APP ? [{ id: 'app' as const, label: t('eventView.tabs.inApp') }] : []),
+  const tabs: { id: EventTab; label: string; icon: ReactNode }[] = [
+    {
+      id: 'paritta',
+      label: wordedT('prayerRequests.title'),
+      icon: <AnjaliIcon className={ICON} />,
+    },
+    {
+      id: 'details',
+      label: t('eventView.tabs.details'),
+      icon: <CalendarDays className={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+    },
+    ...(SHOW_GET_APP
+      ? [
+          {
+            id: 'app' as const,
+            label: t('eventView.tabs.inApp'),
+            icon: <Smartphone className={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -44,7 +69,7 @@ function EventTabs({
       aria-label="Event"
       className={cn('flex shrink-0 border-b border-[#e8e2d9] bg-[#fefcfa]', className)}
     >
-      {tabs.map(({ id, label }) => {
+      {tabs.map(({ id, label, icon }) => {
         const on = id === tab
         return (
           <button
@@ -57,11 +82,14 @@ function EventTabs({
             className={cn(
               // A tall line box: Tibetan stacks vowels and subjoined letters
               // well above and below the line, and a tight one clips them.
-              'relative min-w-0 flex-1 truncate px-3 pb-3 pt-2.5 text-center text-[15px] leading-[1.7] transition-colors',
+              'relative flex min-w-0 flex-1 items-center justify-center gap-2 px-3 pb-3 pt-2.5 text-[15px] leading-[1.7] transition-colors',
               on ? 'font-semibold' : 'text-[#222222] hover:text-[#6b6560]',
             )}
           >
-            {label}
+            {icon}
+            {/* The label gives way, not the icon: a long one is cut short
+                with an ellipsis and the icon stays whole. */}
+            <span className="min-w-0 truncate">{label}</span>
             {on && (
               <span
                 aria-hidden="true"
