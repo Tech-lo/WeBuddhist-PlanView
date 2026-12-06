@@ -1,16 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { enUS, hi, zhCN, type Locale } from 'date-fns/locale'
-import type { AppLocale } from './index'
+import type { Locale } from 'date-fns/locale'
+import { dateLocaleFor } from './date-locales'
 
-const DATE_LOCALES: Record<AppLocale, Locale> = {
-  en: enUS,
-  hi,
-  zh: zhCN,
-  bo: enUS,
-}
-
+/** The date-fns locale for the interface language (see `date-locales.ts`). */
 export function useDateLocale(): Locale {
   const { i18n } = useTranslation()
-  const lng = i18n.language as AppLocale
-  return DATE_LOCALES[lng] ?? enUS
+  return dateLocaleFor(i18n.language)
 }

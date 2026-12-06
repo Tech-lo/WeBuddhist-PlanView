@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { isAxiosError } from 'axios'
-import { Check, CheckCircle2, Trash2, UserRound } from 'lucide-react'
+import { Check, CheckCircle2, Loader2, Trash2, UserRound } from 'lucide-react'
 import UserMenu from './UserMenu'
 import { AnjaliIcon } from './AnjaliIcon'
 import { IntentionIcon } from './IntentionIcon'
@@ -38,6 +38,7 @@ import type {
 import IdentityDialog from './IdentityDialog'
 import { BottomSheet } from '@/components/ui/atom/bottom-sheet'
 import { usePrayBatch } from './use-pray-batch'
+import { useLoadMoreOnScroll } from './use-load-more-on-scroll'
 import { fallbackMantra, showFloatingMantra } from './floating-mantra'
 import { showFallingFlowers } from './falling-flowers'
 import { useWordedT, type WordedT } from './request-wording'
@@ -545,100 +546,100 @@ function PrayerRequestItem({
               together with the button that answers it. The pair holds the
               right of the row; the summary on the left gives way first. */}
           <span className="ml-auto flex shrink-0 items-center gap-2">
-          {request.intention && (
-            <span
-              // Held on white rather than a wash of its own colour, which
-              // all but vanishes once the card behind it is tinted too.
-              // Capped and truncated, so a long name in some languages
-              // cannot push the button off the card.
-              className="max-w-36 truncate rounded-full px-2 py-0.5 text-xs font-medium"
-              style={{
-                background: 'var(--card-chip)',
-                color: intentionTextColor(request.intention.color),
-              }}
-            >
-              {intentionText(request.intention).label}
-            </span>
-          )}
+            {request.intention && (
+              <span
+                // Held on white rather than a wash of its own colour, which
+                // all but vanishes once the card behind it is tinted too.
+                // Capped and truncated, so a long name in some languages
+                // cannot push the button off the card.
+                className="max-w-36 truncate rounded-full px-2 py-0.5 text-xs font-medium"
+                style={{
+                  background: 'var(--card-chip)',
+                  color: intentionTextColor(request.intention.color),
+                }}
+              >
+                {intentionText(request.intention).label}
+              </span>
+            )}
 
-          {/* sample.md 5 and 7: joined hands bottom right, no emoji. Its own
-              tap — it offers the short prayer and must not change the
-              selection. Every tap counts, however fast: the count beside the
-              hands is the viewer's own and moves on the tap itself, while
-              the taps go to the server in batches. */}
-          {!request.is_completed && !request.is_mine && (
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={
-                myCount > 0
-                  ? t('prayerRequests.prayedTimes', { count: myCount })
-                  : t('prayerRequests.pray')
-              }
-              onClick={(e) => {
-                stopToggle(e)
-                const box = e.currentTarget.getBoundingClientRect()
-                onPray(request, {
-                  x: box.left + box.width / 2,
-                  y: box.top + box.height / 2,
-                })
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                e.preventDefault()
-                e.stopPropagation()
-                const box = e.currentTarget.getBoundingClientRect()
-                onPray(request, {
-                  x: box.left + box.width / 2,
-                  y: box.top + box.height / 2,
-                })
-              }}
-              className={cn(
-                'flex h-9 min-w-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-full border transition-colors',
-                myCount > 0
-                  ? 'border-transparent bg-white pl-2.5 pr-3 text-[#a9683f] shadow-sm'
-                  : 'border-white/60 bg-[color:var(--card-chip)] text-[#a9683f] hover:bg-white',
-              )}
-            >
-              <AnjaliIcon className="size-[18px]" />
-              {myCount > 0 && (
-                // Keyed on the count, so each tap remounts it and it pops.
-                <span
-                  key={myCount}
-                  aria-hidden
-                  className="text-sm font-semibold tabular-nums animate-in zoom-in-75 duration-200 motion-reduce:animate-none"
-                >
-                  {myCount}
-                </span>
-              )}
-            </span>
-          )}
+            {/* sample.md 5 and 7: joined hands bottom right, no emoji. Its own
+                tap — it offers the short prayer and must not change the
+                selection. Every tap counts, however fast: the count beside the
+                hands is the viewer's own and moves on the tap itself, while
+                the taps go to the server in batches. */}
+            {!request.is_completed && !request.is_mine && (
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={
+                  myCount > 0
+                    ? t('prayerRequests.prayedTimes', { count: myCount })
+                    : t('prayerRequests.pray')
+                }
+                onClick={(e) => {
+                  stopToggle(e)
+                  const box = e.currentTarget.getBoundingClientRect()
+                  onPray(request, {
+                    x: box.left + box.width / 2,
+                    y: box.top + box.height / 2,
+                  })
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const box = e.currentTarget.getBoundingClientRect()
+                  onPray(request, {
+                    x: box.left + box.width / 2,
+                    y: box.top + box.height / 2,
+                  })
+                }}
+                className={cn(
+                  'flex h-9 min-w-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-full border transition-colors',
+                  myCount > 0
+                    ? 'border-transparent bg-white pl-2.5 pr-3 text-[#a9683f] shadow-sm'
+                    : 'border-white/60 bg-[color:var(--card-chip)] text-[#a9683f] hover:bg-white',
+                )}
+              >
+                <AnjaliIcon className="size-[18px]" />
+                {myCount > 0 && (
+                  // Keyed on the count, so each tap remounts it and it pops.
+                  <span
+                    key={myCount}
+                    aria-hidden
+                    className="text-sm font-semibold tabular-nums animate-in zoom-in-75 duration-200 motion-reduce:animate-none"
+                  >
+                    {myCount}
+                  </span>
+                )}
+              </span>
+            )}
 
-          {/* The writer's own request has no joined hands — they cannot pray
-              for it — so the same corner holds its delete. A span, not a
-              button, for the same reason as the hands: the card may itself
-              be a button. Its own tap, so it never toggles the selection. */}
-          {request.is_mine && (
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={t('prayerRequests.delete')}
-              title={t('prayerRequests.delete')}
-              onClick={(e) => {
-                stopToggle(e)
-                onDelete(request)
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                e.preventDefault()
-                e.stopPropagation()
-                onDelete(request)
-              }}
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-[color:var(--card-chip)] text-[color:var(--card-muted)] transition-colors hover:bg-white hover:text-destructive"
-            >
-              <Trash2 className="size-4" />
-            </span>
-          )}
+            {/* The writer's own request has no joined hands — they cannot pray
+                for it — so the same corner holds its delete. A span, not a
+                button, for the same reason as the hands: the card may itself
+                be a button. Its own tap, so it never toggles the selection. */}
+            {request.is_mine && (
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={t('prayerRequests.delete')}
+                title={t('prayerRequests.delete')}
+                onClick={(e) => {
+                  stopToggle(e)
+                  onDelete(request)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  onDelete(request)
+                }}
+                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-[color:var(--card-chip)] text-[color:var(--card-muted)] transition-colors hover:bg-white hover:text-destructive"
+              >
+                <Trash2 className="size-4" />
+              </span>
+            )}
           </span>
         </div>
       </Card>
@@ -1240,6 +1241,14 @@ export function PrayerRequests({
     if (showingMine && hasNextPage && !isFetchingNextPage) fetchNextPage()
   }, [showingMine, hasNextPage, isFetchingNextPage, fetchNextPage])
 
+  // Everyone else's list grows as it is scrolled: no "Load more" to press.
+  const loadMoreRef = useLoadMoreOnScroll({
+    hasNextPage: hasNextPage && !showingMine,
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: allRequests.length,
+  })
+
 
   return (
     // From `lg` up the shell gives this a column of a known height, so the
@@ -1327,34 +1336,39 @@ export function PrayerRequests({
         )}
 
         {requests.length > 0 && (
-          <ul className="flex flex-col gap-3 py-3">
-            {requests.map((request) => (
-              <PrayerRequestItem
-                key={request.id}
-                eventId={eventId}
-                request={prayBatch.withTally(request)}
-                onPray={handlePray}
-                onDelete={setPendingDelete}
-                selected={selectable && selectedIds.has(request.id)}
-                onToggleSelected={onToggleSelected}
-                selectable={selectable}
+          <div className="relative">
+            <ul className="flex flex-col gap-3 py-3">
+              {requests.map((request) => (
+                <PrayerRequestItem
+                  key={request.id}
+                  eventId={eventId}
+                  request={prayBatch.withTally(request)}
+                  onPray={handlePray}
+                  onDelete={setPendingDelete}
+                  selected={selectable && selectedIds.has(request.id)}
+                  onToggleSelected={onToggleSelected}
+                  selectable={selectable}
+                />
+              ))}
+            </ul>
+            {/* Over the list's last 600px, unseen and untouchable: once any
+                of it scrolls into view the next page is fetched, so it is
+                usually in before the viewer reaches the end. */}
+            {hasNextPage && (
+              <div
+                ref={loadMoreRef}
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[600px]"
               />
-            ))}
-          </ul>
+            )}
+          </div>
         )}
 
-        {hasNextPage && (
-          <div className="py-3">
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full"
-              disabled={isFetchingNextPage}
-              onClick={() => fetchNextPage()}
-            >
-              {isFetchingNextPage ? t('common.loading') : t('prayerRequests.loadMore')}
-            </Button>
-          </div>
+        {isFetchingNextPage && (
+          <p className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            {t('common.loading')}
+          </p>
         )}
       </div>
 
