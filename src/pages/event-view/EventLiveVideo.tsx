@@ -14,6 +14,10 @@ const CUED = 5
  * the video for it. The refusal lands within a few hundred milliseconds. */
 const SOUND_CHECK_MS = 1500
 
+/** How often to look whether the viewer muted the stream. The player sends
+ * no event for a mute, so it has to be asked. */
+const MUTE_POLL_MS = 1000
+
 /**
  * The event's live stream, with tracking:
  * - `live_stream_play` the first time this video plays (`autoplay` is true
@@ -32,6 +36,10 @@ const SOUND_CHECK_MS = 1500
  * tap inside the player itself) answers an unmute by stopping the video.
  * That is caught: the video goes back to playing muted, and
  * `onSoundRefused` tells the page to stop asking.
+ *
+ * Once the stream has played out loud, a mute from the viewer is final for
+ * the visit: `onUserMuted` tells the page, which stops asking for sound, so
+ * a later tap or a fresh player (another stream or language) stays muted.
  */
 export default function EventLiveVideo({
   url,
@@ -40,6 +48,7 @@ export default function EventLiveVideo({
   autoPlay = false,
   soundOn = false,
   onSoundRefused,
+  onUserMuted,
 }: {
   url: string
   eventId: string
@@ -49,6 +58,8 @@ export default function EventLiveVideo({
   soundOn?: boolean
   /** The browser stopped the video rather than let it play out loud. */
   onSoundRefused?: () => void
+  /** The viewer muted the stream after it had played out loud. */
+  onUserMuted?: () => void
 }) {
   const videoId = extractYouTubeId(url)
 
@@ -80,19 +91,40 @@ export default function EventLiveVideo({
    * kept here instead and refreshed whenever it could have changed.
    */
   const muted = useRef<boolean | undefined>(undefined)
+  const soundCheck = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  /** Whether the page wants sound, for the callbacks below to read. */
+  const wantsSound = useRef(soundOn)
+
+  /** The stream has been heard out loud since the page asked for sound, so
+   * a mute seen after this is the viewer's doing, not the page's. */
+  const heardSound = useRef(false)
+  const userMutedRef = useRef(onUserMuted)
+  useEffect(() => {
+    userMutedRef.current = onUserMuted
+  }, [onUserMuted])
+
   const readMuted = useCallback(() => {
     const target = player.current
     if (!target) return
     Promise.resolve(target.isMuted()).then(
       (value) => {
+        if (player.current !== target) return
         muted.current = Boolean(value)
+        if (!wantsSound.current) return
+        if (!value) {
+          heardSound.current = true
+        } else if (heardSound.current) {
+          // Out loud before, muted now: the viewer pressed mute. Stop asking.
+          heardSound.current = false
+          wantsSound.current = false
+          clearTimeout(soundCheck.current)
+          userMutedRef.current?.()
+        }
       },
       () => {},
     )
   }, [])
-
-  /** Whether the page wants sound, for the callbacks below to read. */
-  const wantsSound = useRef(soundOn)
 
   const refusedRef = useRef(onSoundRefused)
   useEffect(() => {
@@ -105,7 +137,6 @@ export default function EventLiveVideo({
    * helps nobody — and the page is told, so it does not try again on every
    * tap and stop the video each time.
    */
-  const soundCheck = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const checkSound = useCallback(
     (target: YouTubePlayer) => {
       clearTimeout(soundCheck.current)
@@ -114,6 +145,9 @@ export default function EventLiveVideo({
         Promise.resolve(target.getPlayerState()).then(
           (state) => {
             if (state !== PAUSED && state !== UNSTARTED && state !== CUED) return
+            // The page's own mute, not the viewer's: stop wanting sound first.
+            wantsSound.current = false
+            heardSound.current = false
             try {
               target.mute()
               target.playVideo()
@@ -166,6 +200,13 @@ export default function EventLiveVideo({
     wantsSound.current = soundOn
     if (soundOn) applySound()
   }, [soundOn, applySound])
+
+  // Watch for the viewer muting while the page wants sound.
+  useEffect(() => {
+    if (!soundOn) return
+    const timer = setInterval(readMuted, MUTE_POLL_MS)
+    return () => clearInterval(timer)
+  }, [soundOn, readMuted])
 
   /** Sends the time watched so far; keeps counting if the video still plays. */
   const flush = () => {

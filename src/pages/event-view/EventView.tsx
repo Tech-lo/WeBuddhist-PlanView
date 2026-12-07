@@ -225,6 +225,7 @@ function LiveVideo({
   onLanguageChange,
   soundOn,
   onSoundRefused,
+  onUserMuted,
   fallback,
   onDetails,
   detailsOpen,
@@ -247,6 +248,8 @@ function LiveVideo({
   soundOn: boolean
   /** The browser stopped the video rather than let it play out loud. */
   onSoundRefused: () => void
+  /** The viewer muted the stream after the page had turned it up. */
+  onUserMuted: () => void
 }) {
   const { t } = useTranslation()
 
@@ -320,6 +323,7 @@ function LiveVideo({
           autoPlay
           soundOn={soundOn}
           onSoundRefused={onSoundRefused}
+          onUserMuted={onUserMuted}
         />
       ) : (
         fallback
@@ -501,6 +505,13 @@ const EventView = () => {
    * the player's own unmute button is the way to sound there.
    */
   const [soundRefused, setSoundRefused] = useState(false)
+  /**
+   * The viewer muted the stream after the page turned it up. The page turns
+   * the sound on once per visit, so from here it never unmutes again — not
+   * on another tap, and not when a new stream or language mounts a fresh
+   * player. Kept in memory only: a reload turns the sound on again.
+   */
+  const [userMuted, setUserMuted] = useState(false)
   const joinTracked = useRef(false)
   const scrollTried = useRef(false)
   const joinedByScroll = useRef(false)
@@ -641,13 +652,17 @@ const EventView = () => {
     const onPress = (event: Event) => {
       if (isUserActivation(event)) join()
     }
-    // Scrolling the prayers also tries to turn the sound on. Browsers that do
-    // not count a scroll as a press will stop the video for it; that is caught
-    // (see `handleSoundRefused`), the stream carries on muted, and the next
-    // real tap still gets its turn. Tried once, so a refusing browser is not
-    // asked again on every scroll.
+    // Scrolling the prayers also tries to turn the sound on, but only when the
+    // browser will allow it. A scroll is never a press to the browser, so
+    // unmuting on one is allowed only if the page was already pressed
+    // (`navigator.userActivation.hasBeenActive`). Without that, phones
+    // answer the unmute by pausing the stream, so the scroll leaves it alone
+    // and the first real tap turns the sound on. A browser without the API
+    // (Safari before 16.4) is never asked on a scroll. Tried once, so a
+    // refusing browser is not asked again on every scroll.
     const onScroll = () => {
       if (scrollTried.current) return
+      if (!navigator.userActivation?.hasBeenActive) return
       scrollTried.current = true
       joinedByScroll.current = true
       join()
@@ -904,8 +919,9 @@ const EventView = () => {
                     selectedLanguage={videoLanguage}
                     pageLanguage={language}
                     onLanguageChange={handleVideoLanguageChange}
-                    soundOn={joined && !soundRefused}
+                    soundOn={joined && !soundRefused && !userMuted}
                     onSoundRefused={handleSoundRefused}
+                    onUserMuted={() => setUserMuted(true)}
                     share={shareController}
                     detailsOpen={detailsOpen}
                     onDetails={() => setDetailsOpen((open) => !open)}
